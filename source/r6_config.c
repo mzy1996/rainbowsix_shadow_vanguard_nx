@@ -25,7 +25,7 @@ R6Config g_r6_cfg = {
     /* The HUD, read off the game's own 854x480 layout. */
     .stick_x = 122,
     .stick_y = 376,
-    .stick_r = 34,
+    .stick_r = 48,
     .camera_x = 427,
     .camera_y = 240,
     .camera_r = 150,
@@ -96,12 +96,12 @@ static const CfgOpt k_opts[] = {
      &g_r6_cfg.stick_x, 0, 854, 0, 0},
     {"controls", "stick_y", "376", "Movement stick centre, y.", CFG_INT, NULL,
      &g_r6_cfg.stick_y, 0, 480, 0, 0},
-    {"controls", "stick_r", "35",
-     "How far a full deflection moves the touch from the base. The HUD's stick\n"
-     "# disc is about 70 px across and the engine keeps the deflection inside\n"
-     "# it, so this stays well within: 35 is past any dead zone, short of the\n"
-     "# rim.",
-     CFG_INT, "25,35,45,52", &g_r6_cfg.stick_r, 0, 0, 0, 0},
+    {"controls", "stick_r", "48",
+     "How far a full deflection moves the touch from the base, in engine\n"
+     "# pixels. Measured off a screenshot: the HUD's stick ring has a radius of\n"
+     "# about 48, so this reaches the rim at a full push. Lower it if the knob\n"
+     "# runs past the ring; raise it if a full push only half fills it.",
+     CFG_INT, "35,42,48,55,70", &g_r6_cfg.stick_r, 0, 0, 0, 0},
     {"controls", "camera_x", "427", "Camera drag centre, x.", CFG_INT, NULL,
      &g_r6_cfg.camera_x, 0, 854, 0, 0},
     {"controls", "camera_y", "240", "Camera drag centre, y.", CFG_INT, NULL,
@@ -155,6 +155,8 @@ static const CfgMigrate k_migrate[] = {
     {"controls", "grenade_x", "770", "774", 3},
     {"controls", "grenade_y", "115", "117", 3},
     {"controls", "invert_move_y", "true", "false", 5},
+    {"controls", "stick_r", "35", "48", 6},
+    {"controls", "stick_r", "34", "48", 6},
 };
 
 static const CfgTable k_table = {
@@ -162,7 +164,7 @@ static const CfgTable k_table = {
     .nopts = CFG_COUNT(k_opts),
     .migrate = k_migrate,
     .nmigrate = CFG_COUNT(k_migrate),
-    .version = 5,
+    .version = 6,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the
