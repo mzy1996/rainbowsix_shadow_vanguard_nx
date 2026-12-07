@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 — 2026-12-07
+
+First release. The port runs the Xperia Play build end to end on hardware:
+boot, menus, gameplay at 60 fps, textures, the logo video, sound, and every
+control mapped onto the game's own on-screen HUD.
+
 ## 0.0.1 — 2026-12-07
 
 * **Black screen on the first hardware run.** The port's `glViewport` /

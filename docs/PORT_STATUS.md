@@ -1,6 +1,6 @@
 # Rainbow Six: Shadow Vanguard — Switch 移植状态报告
 
-> 版本 0.0.1 · 2026-12-07 · 对应产物 `dist/rainbowsix_shadow_vanguard_nx_sd_v0.0.1.zip`
+> 版本 1.0.0 · 2026-12-07 · 对应产物 `dist/rainbowsix_shadow_vanguard_nx_sd_v1.0.0.zip`
 
 ## 一、一句话
 
@@ -14,7 +14,7 @@ WAV 解码 + audout。**构建可复现、产物结构已校验，尚未在实�
 |---|---|
 | `launcher/rainbowsix_shadow_vanguard_nx.nro` | 64 位 NRO，内含 32 位程序；首次启动把它装成转发器的 ExeFS override |
 | `rainbowsix_shadow_vanguard_nx.nsp` | 32 位程序（`main`=NSO + `main.npdm`，`is_64_bit:false`） |
-| `dist/rainbowsix_shadow_vanguard_nx_sd_v0.0.1.zip` | 上面两者的 SD 卡打包 + 说明 |
+| `dist/rainbowsix_shadow_vanguard_nx_sd_v1.0.0.zip` | 上面两者的 SD 卡打包 + 说明 |
 
 ## 三、代码结构
 
