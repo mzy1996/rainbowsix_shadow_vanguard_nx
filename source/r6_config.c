@@ -19,6 +19,7 @@ R6Config g_r6_cfg = {
     .log_jni = 0,
     .swap_interval = 1,
     .look_sensitivity = 1.0f,
+    .invert_move_y = 1,
     .invert_y = 0,
     .deadzone = 0.18f,
     /* The HUD, read off the game's own 854x480 layout. */
@@ -80,6 +81,11 @@ static const CfgOpt k_opts[] = {
     {"controls", "look_sensitivity", "1.00",
      "Camera speed for the right stick (0.25 to 4.00).", CFG_FLOAT, NULL,
      &g_r6_cfg.look_sensitivity, 0.25f, 4.0f, 0, 0},
+    {"controls", "invert_move_y", "true",
+     "Flip the movement stick's up/down. This engine reads the touch's screen\n"
+     "# delta with y downwards, so this is on: pushing the stick away from you\n"
+     "# walks forward. Turn it off if walking is inverted.",
+     CFG_BOOL, NULL, &g_r6_cfg.invert_move_y, 0, 0, 0, 0},
     {"controls", "invert_y", "false", "Invert the right stick's up/down axis.",
      CFG_BOOL, NULL, &g_r6_cfg.invert_y, 0, 0, 0, 0},
     {"controls", "deadzone", "0.18", "Stick dead zone, 0.00 to 0.50.",

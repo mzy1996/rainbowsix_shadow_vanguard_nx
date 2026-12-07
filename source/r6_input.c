@@ -184,6 +184,13 @@ static int clamp_i(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v
 static void stick_move(float sx, float sy) {
   Drag *d = &s_move;
   const float dz = g_r6_cfg.deadzone;
+  /* This engine's move stick reads the touch's screen-space delta with y
+   * growing DOWNWARDS: a touch that goes up on screen is read as a pull
+   * backwards (the HUD's own knob then points down when the stick is pushed
+   * forward). Flipping the axis here makes the knob and the character follow
+   * the physical stick; [controls] invert_move_y turns it off. */
+  if (g_r6_cfg.invert_move_y)
+    sy = -sy;
   const float mag = sqrtf(sx * sx + sy * sy);
   /* Release a little below the engage threshold: a stick resting on the edge
    * would otherwise chatter between press and release every frame. */
