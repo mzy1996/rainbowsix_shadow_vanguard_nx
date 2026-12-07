@@ -18,16 +18,28 @@ R6Config g_r6_cfg = {
     .scale_mode = 0,
     .log_jni = 0,
     .swap_interval = 1,
-    .look_mode = 1, /* 1 = pad, 0 = drag */
     .look_sensitivity = 1.0f,
     .invert_y = 0,
     .deadzone = 0.18f,
-    .move_pad_x = 170,
-    .move_pad_y = 360,
-    .look_pad_x = 640,
-    .look_pad_y = 240,
-    .pad_radius = 120,
-    .button_layout = 1,
+    /* The HUD, read off the game's own 854x480 layout. */
+    .stick_x = 159,
+    .stick_y = 427,
+    .stick_r = 52,
+    .camera_x = 427,
+    .camera_y = 240,
+    .camera_r = 150,
+    .fire_x = 700,
+    .fire_y = 300,
+    .aim_x = 832,
+    .aim_y = 460,
+    .sprint_x = 540,
+    .sprint_y = 460,
+    .crouch_x = 23,
+    .crouch_y = 452,
+    .weapon_x = 800,
+    .weapon_y = 30,
+    .grenade_x = 770,
+    .grenade_y = 115,
 };
 
 static int s_fps = 60;
@@ -60,48 +72,51 @@ static const CfgOpt k_opts[] = {
      "# Xperia Play belongs to (it selects the engine's ES 2 shader path); 0\n"
      "# is the generic device.", CFG_INT, "0,1,2,3", &g_r6_cfg.gpu_type, 0, 0, 0, 0},
 
-    /* The Xperia Play's two touchpads, as the right/left stick. The engine
-     * gets them the way the phone's Java did: a touch with the touchpad flag
-     * set, at pixel coordinates in its own 854x480 screen. */
-    {"controls", "look_mode", "pad",
-     "How the right stick drives the camera:\n"
-     "#   pad  - holds a touch at a position around a centre, like the phone's\n"
-     "#          touchpad nub (the engine reads the position)\n"
-     "#   drag - moves a touch across the screen as the stick is held (the\n"
-     "#          engine reads the motion)",
-     CFG_CHOICE, "pad,drag", &g_r6_cfg.look_mode, 0, 0, 0, 0},
+    /* ------------------------------------------------------------ controls
+     * The game is played on its own on-screen HUD, and every Switch button
+     * is a touch at the HUD control it stands for, in the engine's 854x480
+     * pixels. The defaults are the layout of the shipping HUD; if a control
+     * sits a few pixels off on screen, correct it here. */
     {"controls", "look_sensitivity", "1.00",
-     "Camera speed multiplier for the right stick (0.25 to 4.00).", CFG_FLOAT,
-     NULL, &g_r6_cfg.look_sensitivity, 0.25f, 4.0f, 0, 0},
+     "Camera speed for the right stick (0.25 to 4.00).", CFG_FLOAT, NULL,
+     &g_r6_cfg.look_sensitivity, 0.25f, 4.0f, 0, 0},
     {"controls", "invert_y", "false", "Invert the right stick's up/down axis.",
      CFG_BOOL, NULL, &g_r6_cfg.invert_y, 0, 0, 0, 0},
-    {"controls", "deadzone", "0.18",
-     "Stick dead zone, 0.00 to 0.50 of full deflection.", CFG_FLOAT, NULL,
-     &g_r6_cfg.deadzone, 0.0f, 0.5f, 0, 0},
-    {"controls", "pad_radius", "120",
-     "How far a full deflection moves the synthetic touch from its centre\n"
-     "# (engine pixels, 854x480 screen).", CFG_INT, "40,60,80,100,120,150,180",
-     &g_r6_cfg.pad_radius, 0, 0, 0, 0},
-    {"controls", "move_pad_x", "170",
-     "Centre of the left stick's touch, in engine pixels. The phone's left\n"
-     "# touchpad sits under the screen's left edge.", CFG_INT, NULL,
-     &g_r6_cfg.move_pad_x, 0, 854, 0, 0},
-    {"controls", "move_pad_y", "360", "Centre of the left stick's touch, y.",
-     CFG_INT, NULL, &g_r6_cfg.move_pad_y, 0, 480, 0, 0},
-    {"controls", "look_pad_x", "640",
-     "Centre of the right stick's touch, in engine pixels (the phone's right\n"
-     "# touchpad sits under the screen's right edge).", CFG_INT, NULL,
-     &g_r6_cfg.look_pad_x, 0, 854, 0, 0},
-    {"controls", "look_pad_y", "240", "Centre of the right stick's touch, y.",
-     CFG_INT, NULL, &g_r6_cfg.look_pad_y, 0, 480, 0, 0},
+    {"controls", "deadzone", "0.18", "Stick dead zone, 0.00 to 0.50.",
+     CFG_FLOAT, NULL, &g_r6_cfg.deadzone, 0.0f, 0.5f, 0, 0},
 
-    {"controls", "button_layout", "nintendo",
-     "Which phone key each face button sends:\n"
-     "#   nintendo - the Switch's own labels: A=X (96), B=O (97), X=square\n"
-     "#              (99), Y=triangle (100)\n"
-     "#   xperia   - the phone's positions instead: A=O, B=X, X=triangle,\n"
-     "#              Y=square (for muscle memory from the Xperia Play)",
-     CFG_CHOICE, "xperia,nintendo", &g_r6_cfg.button_layout, 0, 0, 0, 0},
+    {"controls", "stick_x", "159", "Movement stick centre, x.", CFG_INT, NULL,
+     &g_r6_cfg.stick_x, 0, 854, 0, 0},
+    {"controls", "stick_y", "427", "Movement stick centre, y.", CFG_INT, NULL,
+     &g_r6_cfg.stick_y, 0, 480, 0, 0},
+    {"controls", "stick_r", "52", "How far a full deflection moves the touch.",
+     CFG_INT, "30,40,52,64,80", &g_r6_cfg.stick_r, 0, 0, 0, 0},
+    {"controls", "camera_x", "427", "Camera drag centre, x.", CFG_INT, NULL,
+     &g_r6_cfg.camera_x, 0, 854, 0, 0},
+    {"controls", "camera_y", "240", "Camera drag centre, y.", CFG_INT, NULL,
+     &g_r6_cfg.camera_y, 0, 480, 0, 0},
+    {"controls", "camera_r", "150", "How far the camera drag may travel before it wraps.",
+     CFG_INT, "80,120,150,200", &g_r6_cfg.camera_r, 0, 0, 0, 0},
+
+    {"controls", "fire_x", "700", "ZR: fire, x.", CFG_INT, NULL, &g_r6_cfg.fire_x, 0, 854, 0, 0},
+    {"controls", "fire_y", "300", "ZR: fire, y.", CFG_INT, NULL, &g_r6_cfg.fire_y, 0, 480, 0, 0},
+    {"controls", "aim_x", "832", "ZL: aim / scope, x.", CFG_INT, NULL, &g_r6_cfg.aim_x, 0, 854, 0, 0},
+    {"controls", "aim_y", "460", "ZL: aim / scope, y.", CFG_INT, NULL, &g_r6_cfg.aim_y, 0, 480, 0, 0},
+    {"controls", "sprint_x", "540", "B: sprint, x.", CFG_INT, NULL, &g_r6_cfg.sprint_x, 0, 854, 0, 0},
+    {"controls", "sprint_y", "460", "B: sprint, y.", CFG_INT, NULL, &g_r6_cfg.sprint_y, 0, 480, 0, 0},
+    {"controls", "crouch_x", "23", "A: crouch, x.", CFG_INT, NULL, &g_r6_cfg.crouch_x, 0, 854, 0, 0},
+    {"controls", "crouch_y", "452", "A: crouch, y.", CFG_INT, NULL, &g_r6_cfg.crouch_y, 0, 480, 0, 0},
+    {"controls", "weapon_x", "800",
+     "Y: reload (a tap) and D-pad left/right: change weapon (a swipe), x.",
+     CFG_INT, NULL, &g_r6_cfg.weapon_x, 0, 854, 0, 0},
+    {"controls", "weapon_y", "30", "The weapon icon, y.", CFG_INT, NULL,
+     &g_r6_cfg.weapon_y, 0, 480, 0, 0},
+    {"controls", "grenade_x", "770",
+     "R: throw (a tap) and D-pad up/down: choose (a swipe), x.", CFG_INT, NULL,
+     &g_r6_cfg.grenade_x, 0, 854, 0, 0},
+    {"controls", "grenade_y", "115", "The grenade icon, y.", CFG_INT, NULL,
+     &g_r6_cfg.grenade_y, 0, 480, 0, 0},
+
     CFG_ROW_BOOST(CFG_HELP_BOOST, NULL),
     CFG_ROW_GL_SELFTEST(NULL),
     CFG_ROW_BOOT_LOG(CFG_HELP_BOOT_LOG, NULL),
@@ -142,21 +157,21 @@ static void apply(void) {
   g_r6_cfg.language = s_language > 0 ? s_language - 1 : console_language();
   g_r6_cfg.scale_mode = s_scale;
   g_r6_cfg.log_jni = rt_config()->log_jni;
-  if (g_r6_cfg.pad_radius < 40)
-    g_r6_cfg.pad_radius = 40;
-  if (g_r6_cfg.pad_radius > 200)
-    g_r6_cfg.pad_radius = 200;
+  if (g_r6_cfg.stick_r < 20)
+    g_r6_cfg.stick_r = 20;
+  if (g_r6_cfg.camera_r < 40)
+    g_r6_cfg.camera_r = 40;
   debugPrintf("[cfg] engine %dx%d, %d fps, language %d, gpu %d, scale %s, swap %d\n",
               g_r6_cfg.engine_w, g_r6_cfg.engine_h, g_r6_cfg.fps60, g_r6_cfg.language,
               g_r6_cfg.gpu_type, g_r6_cfg.scale_mode ? "aspect" : "stretch",
               g_r6_cfg.swap_interval);
-  debugPrintf("[cfg] controls: look %s, sens %.2f, invert %d, dead %.2f, move %d,%d, look %d,%d, r %d\n",
-              g_r6_cfg.look_mode ? "pad" : "drag", (double)g_r6_cfg.look_sensitivity,
-              g_r6_cfg.invert_y, (double)g_r6_cfg.deadzone, g_r6_cfg.move_pad_x,
-              g_r6_cfg.move_pad_y, g_r6_cfg.look_pad_x, g_r6_cfg.look_pad_y,
-              g_r6_cfg.pad_radius);
-  debugPrintf("[cfg] buttons: %s layout\n",
-              g_r6_cfg.button_layout ? "nintendo" : "xperia");
+  debugPrintf("[cfg] hud: stick %d,%d r%d  camera %d,%d r%d  fire %d,%d  aim %d,%d\n",
+              g_r6_cfg.stick_x, g_r6_cfg.stick_y, g_r6_cfg.stick_r, g_r6_cfg.camera_x,
+              g_r6_cfg.camera_y, g_r6_cfg.camera_r, g_r6_cfg.fire_x, g_r6_cfg.fire_y,
+              g_r6_cfg.aim_x, g_r6_cfg.aim_y);
+  debugPrintf("[cfg] hud: sprint %d,%d  crouch %d,%d  weapon %d,%d  grenade %d,%d\n",
+              g_r6_cfg.sprint_x, g_r6_cfg.sprint_y, g_r6_cfg.crouch_x, g_r6_cfg.crouch_y,
+              g_r6_cfg.weapon_x, g_r6_cfg.weapon_y, g_r6_cfg.grenade_x, g_r6_cfg.grenade_y);
 }
 
 /* main.c calls this before anything else. */

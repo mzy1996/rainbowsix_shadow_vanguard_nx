@@ -351,16 +351,15 @@ void port_run(void) {
     fn_keyset pad = (fn_keyset)lookup("Game_nativeIsTouchPad");
     fn_keyset lpad = (fn_keyset)lookup("Game_nativeIsLeftTouchPad");
     fn_keyset rpad = (fn_keyset)lookup("Game_nativeIsRightTouchPad");
+    /* Every event the port sends from here on is an ordinary screen touch
+     * (what the phone's Java forwarded for its on-screen HUD); r6_input.c
+     * keeps these set that way. */
     if (slide_en) slide_en(g_jni_env, g_r6_cls_game, 1);
     if (slide_ch) slide_ch(g_jni_env, g_r6_cls_game, 0);
-    /* A screen touch, not a touchpad one: notifyTouchPress() branches on this
-     * global before anything else and drops a "touchpad" touch outside
-     * gameplay -- which is exactly where the menus live. r6_input.c sets it
-     * again before every event it sends. */
     if (pad) pad(g_jni_env, g_r6_cls_game, 0);
     if (lpad) lpad(g_jni_env, g_r6_cls_game, -1);
     if (rpad) rpad(g_jni_env, g_r6_cls_game, -1);
-    debugPrintf("[r6] device: Xperia Play, slide out, touchpads on demand\n");
+    debugPrintf("[r6] device: screen touches only (the on-screen HUD)\n");
   }
 
   debugPrintf("[r6] GameRenderer.nativeStart(1, %d, %d, %d)\n", g_r6_cfg.engine_w,

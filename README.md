@@ -76,29 +76,30 @@ The port plays the phone: it tells the engine it runs on an Xperia Play with
 the slider open and both touchpads present, then sends the phone's own input
 events.
 
-| Switch | Action | The phone's event |
+| Switch | Action | How it is sent |
 |---|---|---|
-| **left stick** | move (left touchpad) | touch with the touchpad flag, around (170, 360) |
-| **right stick** | look (right touchpad) | touch with the touchpad flag, around (640, 240) |
-| **D-pad** | directions | key codes 19–22 |
-| **A / B / X / Y** | ✕ / ○ / □ / △ | 96 / 97 / 99 / 100 (`nintendo` labels; `xperia` swaps A/B and X/Y to the phone's positions) |
-| **L / ZL** | aim | `BUTTON_L1` (102) |
-| **R / ZR** | fire | `BUTTON_R1` (103) |
-| **+ / −** | Start / Select | 108 / 109 |
-| **stick clicks** | Back / Menu | 4 / 82 |
-| **touch screen** | menus | passed through, scaled to 854x480 |
+| **left stick** | move | drag inside the movement stick (159, 427), radius 52 |
+| **right stick** | look | drag across the camera area, centre (427, 240) |
+| **ZR** | fire | hold a touch on the play area |
+| **ZL** | aim / scope | hold the bottom-right button (832, 460) |
+| **B** | sprint | hold the bottom-centre button (540, 460) |
+| **A** | crouch | tap the bottom-left button (23, 452) |
+| **Y** | reload | tap the weapon icon (800, 30) |
+| **R** | throw grenade | tap the grenade icon (770, 115) |
+| **D-pad left / right** | previous / next weapon | swipe the weapon icon |
+| **D-pad up / down** | grenade up / down | swipe the grenade icon |
+| **touch screen** | menus | passed through |
 
-All of it is tunable in `config.ini` under `[controls]`: `look_mode`
-(`pad` = the touch holds a position like the phone's nub, `drag` = it moves
-across the screen as the stick is held), `look_sensitivity`, `invert_y`,
-`deadzone`, `pad_radius`, the two pad centres (`move_pad_x/y`,
-`look_pad_x/y`) and `button_layout` (`xperia` or `nintendo`).
+Everything is a plain screen touch at the HUD control's position in the
+engine's 854x480 pixels -- the same thing the phone's Java layer forwarded.
+No key codes and no touchpad events are used, which is what this build's
+on-screen HUD expects.
 
-The engine's keyboard handler (`notifyKeyPressed`) understands only the
-D-pad, L1/R1, Back and Menu codes — the rest of the phone's buttons reach it
-through the same codes the phone sent, so a mapping that turns out wrong is
-one table entry in `source/r6_input.c`.
-
+The coordinates are in `config.ini` under `[controls]`
+(`stick_x/y/r`, `camera_x/y/r`, `fire_x/y`, `aim_x/y`, `sprint_x/y`,
+`crouch_x/y`, `weapon_x/y`, `grenade_x/y`), plus `deadzone`,
+`look_sensitivity` and `invert_y`. A control that sits a few pixels off on
+screen is fixed there, without rebuilding.
 ## How it works
 
 | path | |

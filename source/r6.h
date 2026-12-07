@@ -16,15 +16,19 @@ typedef struct R6Config {
   int scale_mode; /* 0 stretch to the window, 1 keep 16:9 */
   int log_jni;
   int swap_interval;
-  /* The Xperia Play's two touchpads, as the sticks (engine pixels). */
-  int look_mode;  /* 1 pad (position), 0 drag (motion) */
+  /* The on-screen HUD, as the Switch controller drives it (engine pixels,
+   * 854x480). Every button is a touch at the HUD control it stands for. */
   float look_sensitivity;
   int invert_y;
   float deadzone;
-  int move_pad_x, move_pad_y;
-  int look_pad_x, look_pad_y;
-  int pad_radius;
-  int button_layout; /* 0 = Xperia positions, 1 = Nintendo labels */
+  int stick_x, stick_y, stick_r;    /* the movement stick */
+  int camera_x, camera_y, camera_r; /* the camera drag area */
+  int fire_x, fire_y;   /* ZR   */
+  int aim_x, aim_y;     /* ZL   */
+  int sprint_x, sprint_y; /* B  */
+  int crouch_x, crouch_y; /* A  */
+  int weapon_x, weapon_y; /* Y, and D-pad left/right swipe */
+  int grenade_x, grenade_y; /* R, and D-pad up/down swipe */
 } R6Config;
 
 extern R6Config g_r6_cfg;
