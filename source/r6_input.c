@@ -136,6 +136,11 @@ static void device_mode(int pad) {
 }
 
 static void emit_key(int key, int down) {
+  static unsigned seen;
+  if (seen < 16) {
+    seen++;
+    debugPrintf("[input] key %d %s\n", key, down ? "down" : "up");
+  }
   if (down && f_key_down)
     f_key_down(g_jni_env, g_r6_cls_game, key);
   else if (!down && f_key_up)
@@ -318,12 +323,27 @@ void r6_input_init(void) {
               f_key_down ? "ok" : "MISSING", s_pad_ready ? "ok" : "failed");
 }
 
+/* The controller can be in player 1's slot (docked Pro Controller) or in the
+ * handheld slot (the Joy-Cons on the console); rt_pad_slot(0) reads only the
+ * first, so both are read and merged. This is the bug the sibling ports hit:
+ * in handheld mode every button read 0. */
+static void read_slot(int slot, u64 *buttons, float sticks[4]) {
+  rt_pad_slot(&s_pad, slot);
+  padUpdate(&s_pad);
+  float st[4] = {0, 0, 0, 0};
+  const u64 b = rt_pad_read(&s_pad, st);
+  *buttons |= b;
+  for (int i = 0; i < 4; i++)
+    if (fabsf(st[i]) > fabsf(sticks[i]))
+      sticks[i] = st[i];
+}
+
 void r6_input_poll(void) {
   if (s_pad_ready) {
-    rt_pad_slot(&s_pad, 0);
-    padUpdate(&s_pad);
+    u64 buttons = 0;
     float sticks[4] = {0, 0, 0, 0};
-    const u64 buttons = rt_pad_read(&s_pad, sticks);
+    read_slot(0, &buttons, sticks);
+    read_slot(RT_PAD_HANDHELD, &buttons, sticks);
     const u64 pressed = buttons & ~s_prev_buttons;
     const u64 released = ~buttons & s_prev_buttons;
     for (unsigned i = 0; i < sizeof k_keys / sizeof k_keys[0]; i++) {
