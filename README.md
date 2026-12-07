@@ -78,16 +78,22 @@ events.
 
 | Switch | Action | The phone's event |
 |---|---|---|
-| **left stick** | move | touchpad 1 press/move/release |
-| **right stick** | look | touchpad 2 press/move/release |
+| **left stick** | move (left touchpad) | touch with the touchpad flag, around (170, 360) |
+| **right stick** | look (right touchpad) | touch with the touchpad flag, around (640, 240) |
 | **D-pad** | directions | key codes 19–22 |
-| **A / B / X / Y** | the face buttons | 96 / 97 / 99 / 100 |
+| **A / B / X / Y** | the PlayStation cluster | `xperia`: ○ / ✕ / △ / □ (positions); `nintendo`: ✕ / ○ / □ / △ |
 | **L** | aim | `BUTTON_L1` (102) |
 | **R / ZR** | fire | `BUTTON_R1` (103) |
 | **ZL** | — | `BUTTON_L2` (104) |
 | **+ / −** | Start / Select | 108 / 109 |
-| **left stick click** | Back | 4 |
+| **stick clicks** | Back / Menu | 4 / 82 |
 | **touch screen** | menus | passed through, scaled to 854x480 |
+
+All of it is tunable in `config.ini` under `[controls]`: `look_mode`
+(`pad` = the touch holds a position like the phone's nub, `drag` = it moves
+across the screen as the stick is held), `look_sensitivity`, `invert_y`,
+`deadzone`, `pad_radius`, the two pad centres (`move_pad_x/y`,
+`look_pad_x/y`) and `button_layout` (`xperia` or `nintendo`).
 
 The engine's keyboard handler (`notifyKeyPressed`) understands only the
 D-pad, L1/R1, Back and Menu codes — the rest of the phone's buttons reach it

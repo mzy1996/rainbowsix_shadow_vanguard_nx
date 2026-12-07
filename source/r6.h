@@ -16,6 +16,15 @@ typedef struct R6Config {
   int scale_mode; /* 0 stretch to the window, 1 keep 16:9 */
   int log_jni;
   int swap_interval;
+  /* The Xperia Play's two touchpads, as the sticks (engine pixels). */
+  int look_mode;  /* 1 pad (position), 0 drag (motion) */
+  float look_sensitivity;
+  int invert_y;
+  float deadzone;
+  int move_pad_x, move_pad_y;
+  int look_pad_x, look_pad_y;
+  int pad_radius;
+  int button_layout; /* 0 = Xperia positions, 1 = Nintendo labels */
 } R6Config;
 
 extern R6Config g_r6_cfg;

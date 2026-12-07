@@ -44,12 +44,9 @@
 #define ENG_W 854
 #define ENG_H 480
 
-/* Touchpad centres (engine space) and the radius a full deflection covers. */
-#define LPAD_CX 150
-#define LPAD_CY 360
-#define RPAD_CX 704
-#define RPAD_CY 240
-#define PAD_RADIUS 70
+/* The touchpad centres and radius come from config.ini ([controls]); the
+ * defaults are the phone's: the left nub under the screen's left edge, the
+ * right one under the right edge, in the engine's 854x480 space. */
 
 /* Android key codes. */
 #define K_BACK 4
@@ -67,6 +64,7 @@
 #define K_BUTTON_R2 105
 #define K_BUTTON_START 108
 #define K_BUTTON_SELECT 109
+#define K_MENU 82
 
 typedef void (*fn_touch)(void *env, void *thiz, int x, int y, int id);
 typedef void (*fn_key)(void *env, void *thiz, int keycode);
@@ -87,20 +85,38 @@ static PadState s_pad;
 static int s_pad_ready;
 static u64 s_prev_buttons;
 
+/* The Xperia Play's face buttons are the PlayStation cluster: X (cross) at
+ * the bottom, O (circle) at the right, square at the left, triangle on top --
+ * reported as BUTTON_A / B / X / Y. Two ways to put them on the Switch:
+ *
+ *   xperia   positions match the phone: Switch A (right) = O, B (bottom) =
+ *            X, X (top) = triangle, Y (left) = square
+ *   nintendo labels match: A = X, B = O, X = square, Y = triangle
+ *
+ * [controls] button_layout picks one; xperia is the faithful default.
+ */
 typedef struct {
   const u64 button;
-  const int key;
+  const int xperia, nintendo;
 } KeyMap;
 
 static const KeyMap k_keys[] = {
-    {HidNpadButton_A, K_BUTTON_A},        {HidNpadButton_B, K_BUTTON_B},
-    {HidNpadButton_X, K_BUTTON_X},        {HidNpadButton_Y, K_BUTTON_Y},
-    {HidNpadButton_L, K_BUTTON_L1},       {HidNpadButton_R, K_BUTTON_R1},
-    {HidNpadButton_ZL, K_BUTTON_L2},      {HidNpadButton_ZR, K_BUTTON_R1},
-    {HidNpadButton_Up, K_DPAD_UP},        {HidNpadButton_Down, K_DPAD_DOWN},
-    {HidNpadButton_Left, K_DPAD_LEFT},    {HidNpadButton_Right, K_DPAD_RIGHT},
-    {HidNpadButton_Plus, K_BUTTON_START}, {HidNpadButton_Minus, K_BUTTON_SELECT},
-    {HidNpadButton_StickL, K_BACK},
+    {HidNpadButton_A, K_BUTTON_B, K_BUTTON_A},
+    {HidNpadButton_B, K_BUTTON_A, K_BUTTON_B},
+    {HidNpadButton_X, K_BUTTON_Y, K_BUTTON_X},
+    {HidNpadButton_Y, K_BUTTON_X, K_BUTTON_Y},
+    {HidNpadButton_L, K_BUTTON_L1, K_BUTTON_L1},
+    {HidNpadButton_R, K_BUTTON_R1, K_BUTTON_R1},
+    {HidNpadButton_ZL, K_BUTTON_L2, K_BUTTON_L2},
+    {HidNpadButton_ZR, K_BUTTON_R1, K_BUTTON_R1},
+    {HidNpadButton_Up, K_DPAD_UP, K_DPAD_UP},
+    {HidNpadButton_Down, K_DPAD_DOWN, K_DPAD_DOWN},
+    {HidNpadButton_Left, K_DPAD_LEFT, K_DPAD_LEFT},
+    {HidNpadButton_Right, K_DPAD_RIGHT, K_DPAD_RIGHT},
+    {HidNpadButton_Plus, K_BUTTON_START, K_BUTTON_START},
+    {HidNpadButton_Minus, K_BUTTON_SELECT, K_BUTTON_SELECT},
+    {HidNpadButton_StickL, K_BACK, K_BACK},
+    {HidNpadButton_StickR, K_MENU, K_MENU},
 };
 
 /* pad: -1 screen touch, 0 left touchpad, 1 right touchpad (Java's model). */
@@ -168,46 +184,123 @@ static void panel_poll(void) {
 }
 
 /* ---------------------------------------------------------------- sticks
- * One touchpad per stick, sent as a touch with the touchpad flag set -- what
- * the phone's Java does. A level beyond the dead zone presses at the centre
- * projected along the axis, moving is a move, returning is a release. */
+ * Both sticks are the phone's touchpads: a touch with the touchpad flag set
+ * (device_mode(0/1)), at pixel coordinates in the engine's 854x480 screen.
+ *
+ *   left  always "pad": the touch sits at centre + deflection * radius, so
+ *         the engine reads an analog position, like the phone's nub.
+ *   right "pad" as above, or "drag": the touch keeps moving while the stick
+ *         is held (the engine reads motion), lifting and re-pressing at the
+ *         opposite edge when it reaches one, so the camera turns for as long
+ *         as the stick is held. */
 typedef struct {
   int active;
   int x, y;
 } PadSlot;
 
 static PadSlot s_pads[2];
+static float s_drag_x, s_drag_y; /* the drag cursor, engine pixels */
 
-static void pad_stick(int pad, float sx, float sy, int cx, int cy, int id) {
-  const float mag = sqrtf(sx * sx + sy * sy);
-  const float dead = 0.18f;
-  PadSlot *p = &s_pads[pad];
-  if (mag < dead) {
+static int clamp_i(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+static void stick_move(float sx, float sy) {
+  const int cx = g_r6_cfg.move_pad_x, cy = g_r6_cfg.move_pad_y;
+  const int r = g_r6_cfg.pad_radius;
+  PadSlot *p = &s_pads[0];
+  if (sx * sx + sy * sy < g_r6_cfg.deadzone * g_r6_cfg.deadzone) {
     if (p->active) {
       p->active = 0;
-      emit_touch(f_released, id, p->x, p->y, pad);
+      emit_touch(f_released, 0, p->x, p->y, 0);
     }
     return;
   }
-  const int x = cx + (int)(sx * PAD_RADIUS);
-  const int y = cy - (int)(sy * PAD_RADIUS);
+  const int x = clamp_i(cx + (int)(sx * (float)r), 0, 853);
+  const int y = clamp_i(cy - (int)(sy * (float)r), 0, 479);
   if (!p->active) {
     p->active = 1;
     p->x = x;
     p->y = y;
-    static unsigned seen;
-    if (seen < 8) {
-      seen++;
-      debugPrintf("[input] pad %d pressed at %d,%d (stick %.2f,%.2f)\n", pad, x, y, sx, sy);
-    }
-    emit_touch(f_pressed, id, x, y, pad);
+    debugPrintf("[input] move pad press at %d,%d (%.2f,%.2f)\n", x, y, sx, sy);
+    emit_touch(f_pressed, 0, x, y, 0);
   } else if (x != p->x || y != p->y) {
     p->x = x;
     p->y = y;
-    emit_touch(f_moved, id, x, y, pad);
+    emit_touch(f_moved, 0, x, y, 0);
   }
 }
 
+static void stick_look(float sx, float sy) {
+  const int cx = g_r6_cfg.look_pad_x, cy = g_r6_cfg.look_pad_y;
+  const int r = g_r6_cfg.pad_radius;
+  const float mag2 = sx * sx + sy * sy;
+  PadSlot *p = &s_pads[1];
+  if (g_r6_cfg.invert_y)
+    sy = -sy;
+  if (mag2 < g_r6_cfg.deadzone * g_r6_cfg.deadzone) {
+    if (p->active) {
+      p->active = 0;
+      emit_touch(f_released, 1, p->x, p->y, 1);
+    }
+    return;
+  }
+  if (g_r6_cfg.look_mode) {
+    /* pad: the position is the input */
+    const int x = clamp_i(cx + (int)(sx * (float)r), 0, 853);
+    const int y = clamp_i(cy - (int)(sy * (float)r), 0, 479);
+    if (!p->active) {
+      p->active = 1;
+      p->x = x;
+      p->y = y;
+      debugPrintf("[input] look pad press at %d,%d (%.2f,%.2f)\n", x, y, sx, sy);
+      emit_touch(f_pressed, 1, x, y, 1);
+    } else if (x != p->x || y != p->y) {
+      p->x = x;
+      p->y = y;
+      emit_touch(f_moved, 1, x, y, 1);
+    }
+    return;
+  }
+  /* drag: advance the cursor, re-pressing at the far edge on a wrap */
+  const float step = 10.0f * g_r6_cfg.look_sensitivity;
+  if (!p->active) {
+    p->active = 1;
+    s_drag_x = (float)cx;
+    s_drag_y = (float)cy;
+    p->x = cx;
+    p->y = cy;
+    debugPrintf("[input] look drag press at %d,%d\n", cx, cy);
+    emit_touch(f_pressed, 1, cx, cy, 1);
+    return;
+  }
+  s_drag_x += sx * step;
+  s_drag_y -= sy * step;
+  int wrapped = 0;
+  if (s_drag_x > (float)(cx + r)) {
+    s_drag_x = (float)(cx - r);
+    wrapped = 1;
+  } else if (s_drag_x < (float)(cx - r)) {
+    s_drag_x = (float)(cx + r);
+    wrapped = 1;
+  }
+  if (s_drag_y > (float)(cy + r)) {
+    s_drag_y = (float)(cy - r);
+    wrapped = 1;
+  } else if (s_drag_y < (float)(cy - r)) {
+    s_drag_y = (float)(cy + r);
+    wrapped = 1;
+  }
+  const int x = clamp_i((int)s_drag_x, 0, 853);
+  const int y = clamp_i((int)s_drag_y, 0, 479);
+  if (wrapped) {
+    /* a jump would read as one enormous swipe: lift and put it down again */
+    emit_touch(f_released, 1, p->x, p->y, 1);
+    emit_touch(f_pressed, 1, x, y, 1);
+  } else {
+    emit_touch(f_moved, 1, x, y, 1);
+  }
+  p->x = x;
+  p->y = y;
+}
 void r6_input_init(void) {
   f_pressed = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPressed");
   f_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchMoved");
@@ -234,14 +327,15 @@ void r6_input_poll(void) {
     const u64 pressed = buttons & ~s_prev_buttons;
     const u64 released = ~buttons & s_prev_buttons;
     for (unsigned i = 0; i < sizeof k_keys / sizeof k_keys[0]; i++) {
+      const int key = g_r6_cfg.button_layout ? k_keys[i].nintendo : k_keys[i].xperia;
       if (pressed & k_keys[i].button)
-        emit_key(k_keys[i].key, 1);
+        emit_key(key, 1);
       if (released & k_keys[i].button)
-        emit_key(k_keys[i].key, 0);
+        emit_key(key, 0);
     }
     s_prev_buttons = buttons;
-    pad_stick(0, sticks[0], sticks[1], LPAD_CX, LPAD_CY, 0);
-    pad_stick(1, sticks[2], sticks[3], RPAD_CX, RPAD_CY, 1);
+    stick_move(sticks[0], sticks[1]);
+    stick_look(sticks[2], sticks[3]);
   }
   panel_poll();
 }

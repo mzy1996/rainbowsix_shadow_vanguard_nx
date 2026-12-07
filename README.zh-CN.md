@@ -67,16 +67,21 @@ NSO/NPDM 有问题时构建直接失败，而不是等到机器上。
 
 | Switch | 动作 | 手机上的事件 |
 |---|---|---|
-| **左摇杆** | 移动 | 触摸板 1 press/move/release |
-| **右摇杆** | 视角 | 触摸板 2 press/move/release |
+| **左摇杆** | 移动（左触摸板） | 带触摸板标志的触摸，中心 (170, 360) |
+| **右摇杆** | 视角（右触摸板） | 带触摸板标志的触摸，中心 (640, 240) |
 | **十字键** | 方向 | 键值 19–22 |
-| **A / B / X / Y** | 面键 | 96 / 97 / 99 / 100 |
+| **A / B / X / Y** | PlayStation 键位 | `xperia`：○ / ✕ / △ / □（按位置）；`nintendo`：✕ / ○ / □ / △ |
 | **L** | 瞄准 | `BUTTON_L1` (102) |
 | **R / ZR** | 开火 | `BUTTON_R1` (103) |
 | **ZL** | — | `BUTTON_L2` (104) |
 | **+ / −** | Start / Select | 108 / 109 |
-| **左摇杆按下** | Back | 4 |
+| **摇杆按下** | Back / Menu | 4 / 82 |
 | **触摸屏** | 菜单、屏幕按键 | 直接透传，换算到 854x480 |
+
+全部可在 `config.ini` 的 `[controls]` 里调：`look_mode`（`pad` 摆位置、`drag`
+拖动）、`look_sensitivity`、`invert_y`、`deadzone`、`pad_radius`、两个触摸
+中心 `move_pad_x/y`、`look_pad_x/y`，以及 `button_layout`（`xperia` /
+`nintendo`）。
 
 引擎的键盘处理（`notifyKeyPressed`）只认十字键、L1/R1、Back、Menu 这几个键值，
 其余按键按手机的原样送过去；如果实机发现映射不对，改 `source/r6_input.c`
