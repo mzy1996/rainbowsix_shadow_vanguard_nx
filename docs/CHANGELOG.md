@@ -13,5 +13,18 @@
   `GLUtils.Device.a()` — now answer a fixed, phone-shaped id. Before, the
   method was unhandled, the engine got a NULL array and threw
   `ArrayIndexOutOfBoundsException` from `GetByteArrayRegion`.
-* First-call traces of `glGetString`, `glViewport` and `glBindFramebuffer`
+* **Touch input did nothing.** `Game.nativeTouchPressed/Moved/Released` take
+  `(x, y, pointerId)` — Java's `onTouchEvent` builds them as `(tx(x), ty(y),
+  getPointerId())` — but the port sent `(id, x, y)`, so every touch landed on
+  a point near the top-left corner with a huge id. The touch panel and both
+  touchpads now send `(x, y, id)`, scaled from the window to the engine's
+  854x480.
+* **One ATC upload failed with GL_INVALID_ENUM.** The engine allocates some
+  compressed textures with a NULL data pointer (then fills them with
+  `glCompressedTexSubImage2D`); Mesa refuses that for the ATC format and the
+  texture stays unallocated. A NULL-data ATC allocation now uploads a zeroed
+  RGBA image, and `glCompressedTexSubImage2D` is wrapped too: the 4x4 blocks
+  the rectangle touches are decoded and the sub-rectangle is uploaded as
+  RGBA. (The green rectangle on the "press any key" screen is the texture
+  this left unallocated; it should be gone or black now.) `glGetString`, `glViewport` and `glBindFramebuffer`
   written to `debug.log` for the next bring-up round.

@@ -60,7 +60,7 @@
 #define K_BUTTON_START 108
 #define K_BUTTON_SELECT 109
 
-typedef void (*fn_touch)(void *env, void *thiz, int id, int x, int y);
+typedef void (*fn_touch)(void *env, void *thiz, int x, int y, int id);
 typedef void (*fn_key)(void *env, void *thiz, int keycode);
 
 static fn_touch f_pressed, f_moved, f_released;
@@ -102,8 +102,11 @@ static void emit_key(int key, int down) {
 }
 
 static void emit_touch(fn_touch fn, int id, int x, int y) {
+  /* Java's onTouchEvent passes (x, y, pointerId): the engine's native is
+   * Game_nativeTouchPressed(int x, int y, int id), and its first two
+   * arguments go straight into notifyTouchPress. */
   if (fn)
-    fn(g_jni_env, g_r6_cls_game, id, x, y);
+    fn(g_jni_env, g_r6_cls_game, x, y, id);
 }
 
 /* ------------------------------------------------------------- the touch
@@ -115,7 +118,13 @@ static void panel_poll(void) {
   static HidTouchScreenState st;
   const int n = hidGetTouchScreenStates(&st, 1);
   const int down = n > 0 ? (int)st.count : 0;
-  const double sx = (double)ENG_W / 1280.0, sy = (double)ENG_H / 720.0;
+  int ww = 1280, wh = 720;
+  r6_gl_size(&ww, &wh);
+  if (ww <= 0 || wh <= 0) {
+    ww = 1280;
+    wh = 720;
+  }
+  const double sx = (double)ENG_W / (double)ww, sy = (double)ENG_H / (double)wh;
   if (down > 0 && st.count > 0) {
     s_panel_down = 1;
     const int x = (int)(st.touches[0].x * sx);
@@ -153,7 +162,7 @@ static void pad_stick(int pad, float sx, float sy, int cx, int cy) {
     if (p->active) {
       p->active = 0;
       if (f_pad_released)
-        f_pad_released(g_jni_env, g_r6_cls_game, pad, p->x, p->y);
+        f_pad_released(g_jni_env, g_r6_cls_game, p->x, p->y, pad);
     }
     return;
   }
@@ -164,12 +173,12 @@ static void pad_stick(int pad, float sx, float sy, int cx, int cy) {
     p->x = x;
     p->y = y;
     if (f_pad_pressed)
-      f_pad_pressed(g_jni_env, g_r6_cls_game, pad, x, y);
+      f_pad_pressed(g_jni_env, g_r6_cls_game, x, y, pad);
   } else if (x != p->x || y != p->y) {
     p->x = x;
     p->y = y;
     if (f_pad_moved)
-      f_pad_moved(g_jni_env, g_r6_cls_game, pad, x, y);
+      f_pad_moved(g_jni_env, g_r6_cls_game, x, y, pad);
   }
 }
 
@@ -221,6 +230,6 @@ void r6_input_shutdown(void) {
     if (s_pads[i].active) {
       s_pads[i].active = 0;
       if (f_pad_released)
-        f_pad_released(g_jni_env, g_r6_cls_game, i, s_pads[i].x, s_pads[i].y);
+        f_pad_released(g_jni_env, g_r6_cls_game, s_pads[i].x, s_pads[i].y, i);
     }
 }

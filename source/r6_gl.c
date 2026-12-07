@@ -190,7 +190,11 @@ void r6_gl_swap(void) {
  * may answer differently then). */
 static void (*real_teximage2d)(unsigned, int, int, int, int, int, unsigned, unsigned,
                                const void *);
+static void (*real_texsubimage2d)(unsigned, int, int, int, int, int, unsigned, unsigned,
+                                  const void *);
 static void (*real_compressed)(unsigned, int, unsigned, int, int, int, int, const void *);
+static void (*real_compressed_sub)(unsigned, int, int, int, int, int, unsigned, int,
+                                   const void *);
 static void (*real_viewport)(int, int, int, int);
 static void (*real_scissor)(int, int, int, int);
 static void (*real_bind_fb)(unsigned, unsigned);
@@ -317,7 +321,11 @@ static const unsigned char *my_glGetString(unsigned name) {
   return (const unsigned char *)ext;
 }
 
-/* ATC -> RGBA, then a plain upload. Mip levels are decoded one by one. */
+/* ATC -> RGBA, then a plain upload. Mip levels are decoded one by one.
+ * A call with no data is legal for a compressed allocation on some drivers
+ * (the engine then fills it with glCompressedTexSubImage2D); Mesa refuses it
+ * with GL_INVALID_ENUM and the texture stays unallocated, so the port
+ * allocates a zeroed RGBA image instead. */
 static void my_glCompressedTexImage2D(unsigned target, int level, unsigned ifmt, int w, int h,
                                       int border, int image_size, const void *data) {
   if (!real_teximage2d)
@@ -329,26 +337,77 @@ static void my_glCompressedTexImage2D(unsigned target, int level, unsigned ifmt,
         (void (*)(unsigned, int, unsigned, int, int, int, int, const void *))resolve_real(
             "glCompressedTexImage2D", &my_glCompressedTexImage2D);
   const int kind = r6_atc_format(ifmt);
-  if (!kind || !data || w <= 0 || h <= 0 || !real_teximage2d) {
-    if (real_compressed)
-      real_compressed(target, level, ifmt, w, h, border, image_size, data);
+  if (kind && w > 0 && h > 0 && real_teximage2d) {
+    const size_t sz = (size_t)w * (size_t)h * 4u;
+    uint8_t *rgba = calloc(sz, 1);
+    if (!rgba) {
+      if (real_compressed)
+        real_compressed(target, level, ifmt, w, h, border, image_size, data);
+      return;
+    }
+    if (data)
+      r6_atc_decode(ifmt, w, h, data, image_size, rgba);
+    real_teximage2d(target, level, GL_RGBA, w, h, border, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    free(rgba);
+    static int logged, nulls;
+    if (!data && nulls < 4) {
+      nulls++;
+      debugPrintf("[gl] ATC %dx%d fmt 0x%x: no data (allocated empty RGBA)\n", w, h, ifmt);
+    }
+    if (data && logged < 8) {
+      logged++;
+      debugPrintf("[gl] ATC %dx%d fmt 0x%x decoded to RGBA\n", w, h, ifmt);
+    }
     return;
   }
-  const size_t sz = (size_t)w * (size_t)h * 4u;
-  uint8_t *rgba = malloc(sz);
-  if (!rgba) {
-    if (real_compressed)
-      real_compressed(target, level, ifmt, w, h, border, image_size, data);
+  if (real_compressed)
+    real_compressed(target, level, ifmt, w, h, border, image_size, data);
+}
+
+/* The partial update: the engine allocates an ATC level and fills it in
+ * pieces. Decode the 4x4 blocks the rectangle touches, then upload only the
+ * requested sub-rectangle as RGBA. */
+static void my_glCompressedTexSubImage2D(unsigned target, int level, int xo, int yo, int w,
+                                         int h, unsigned ifmt, int image_size, const void *data) {
+  if (!real_texsubimage2d)
+    real_texsubimage2d =
+        (void (*)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *))resolve_real(
+            "glTexSubImage2D", &my_glCompressedTexSubImage2D);
+  if (!real_compressed_sub)
+    real_compressed_sub =
+        (void (*)(unsigned, int, int, int, int, int, unsigned, int, const void *))resolve_real(
+            "glCompressedTexSubImage2D", &my_glCompressedTexSubImage2D);
+  const int kind = r6_atc_format(ifmt);
+  if (!kind || !data || w <= 0 || h <= 0 || !real_texsubimage2d) {
+    if (real_compressed_sub)
+      real_compressed_sub(target, level, xo, yo, w, h, ifmt, image_size, data);
     return;
   }
-  memset(rgba, 0, sz); /* a short block stream leaves black, not heap */
-  r6_atc_decode(ifmt, w, h, data, image_size, rgba);
-  real_teximage2d(target, level, GL_RGBA, w, h, border, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-  free(rgba);
-  static int logged;
-  if (logged < 8) {
+  const int bx0 = xo & ~3, by0 = yo & ~3;
+  const int bw = (xo - bx0 + w + 3) / 4, bh = (yo - by0 + h + 3) / 4;
+  const int bw4 = bw * 4, bh4 = bh * 4;
+  uint8_t *blocks = calloc((size_t)bw4 * (size_t)bh4 * 4u, 1);
+  uint8_t *tight = malloc((size_t)w * (size_t)h * 4u);
+  if (!blocks || !tight) {
+    free(blocks);
+    free(tight);
+    if (real_compressed_sub)
+      real_compressed_sub(target, level, xo, yo, w, h, ifmt, image_size, data);
+    return;
+  }
+  r6_atc_decode(ifmt, bw4, bh4, data, image_size, blocks);
+  const int sx = xo - bx0, sy = yo - by0;
+  for (int y = 0; y < h; y++)
+    memcpy(tight + (size_t)y * (size_t)w * 4u,
+           blocks + (((size_t)(y + sy)) * (size_t)bw4 + (size_t)sx) * 4u,
+           (size_t)w * 4u);
+  real_texsubimage2d(target, level, xo, yo, w, h, GL_RGBA, GL_UNSIGNED_BYTE, tight);
+  free(blocks);
+  free(tight);
+  static unsigned logged;
+  if (logged < 4) {
     logged++;
-    debugPrintf("[gl] ATC %dx%d fmt 0x%x decoded to RGBA\n", w, h, ifmt);
+    debugPrintf("[gl] ATC sub %dx%d at %d,%d fmt 0x%x decoded\n", w, h, xo, yo, ifmt);
   }
 }
 
@@ -386,6 +445,12 @@ uintptr_t port_gl_wrap(const char *name, uintptr_t real) {
     if (!real_compressed && real)
       real_compressed = (void (*)(unsigned, int, unsigned, int, int, int, int, const void *))real;
     return (uintptr_t)&my_glCompressedTexImage2D;
+  }
+  if (!strcmp(name, "glCompressedTexSubImage2D")) {
+    if (!real_compressed_sub && real)
+      real_compressed_sub =
+          (void (*)(unsigned, int, int, int, int, int, unsigned, int, const void *))real;
+    return (uintptr_t)&my_glCompressedTexSubImage2D;
   }
   return 0;
 }
