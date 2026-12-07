@@ -198,16 +198,25 @@ static const unsigned char *(*real_get_string)(unsigned);
 
 static unsigned g_fbo; /* the framebuffer the engine last bound (0 = window) */
 
-static void *gl_get(const char *name) {
+/* The real entry point behind a wrapped name. dcr_gl_lookup("glX") answers
+ * the *wrapper* (port_gl_wrap is what it asks), so calling it from inside a
+ * wrapper would recurse into itself. The pointer is captured when the engine
+ * resolves the import (port_gl_wrap's `real`); this resolves it lazily if
+ * that happened before the driver had one, and refuses to return ourselves. */
+static void *resolve_real(const char *name, void *self) {
   uintptr_t p = dcr_gl_lookup(name);
-  return (void *)p;
+  return p == (uintptr_t)self ? NULL : (void *)p;
 }
 
 static void my_glViewport(int x, int y, int w, int h) {
-  if (!real_viewport)
-    real_viewport = (void (*)(int, int, int, int))gl_get("glViewport");
+  if (!real_viewport) {
+    dcr_gl_lookup("glViewport"); /* port_gl_wrap stores the real one */
+    if (!real_viewport)
+      real_viewport = (void (*)(int, int, int, int))resolve_real("glViewport", &my_glViewport);
+  }
   if (!real_viewport)
     return;
+  const int ox = x, oy = y, ow = w, oh = h;
   /* Only a rectangle inside the engine's own screen is scaled: a pass that
    * already asks for the window (or an odd larger rect) is left alone. */
   if (g_fbo == 0 && s_w > 0 && s_h > 0 && g_r6_cfg.engine_w > 0 && g_r6_cfg.engine_h > 0 &&
@@ -219,12 +228,23 @@ static void my_glViewport(int x, int y, int w, int h) {
     w = (int)(w * sx + 0.5);
     h = (int)(h * sy + 0.5);
   }
+  {
+    static unsigned seen;
+    if (seen < 12) {
+      seen++;
+      debugPrintf("[gl] glViewport(%d,%d,%d,%d) fbo %u -> (%d,%d,%d,%d)\n", ox, oy, ow, oh,
+                  g_fbo, x, y, w, h);
+    }
+  }
   real_viewport(x, y, w, h);
 }
 
 static void my_glScissor(int x, int y, int w, int h) {
-  if (!real_scissor)
-    real_scissor = (void (*)(int, int, int, int))gl_get("glScissor");
+  if (!real_scissor) {
+    dcr_gl_lookup("glScissor");
+    if (!real_scissor)
+      real_scissor = (void (*)(int, int, int, int))resolve_real("glScissor", &my_glScissor);
+  }
   if (!real_scissor)
     return;
   if (g_fbo == 0 && s_w > 0 && s_h > 0 && g_r6_cfg.engine_w > 0 && g_r6_cfg.engine_h > 0 &&
@@ -240,26 +260,53 @@ static void my_glScissor(int x, int y, int w, int h) {
 }
 
 static void my_glBindFramebuffer(unsigned target, unsigned fb) {
-  if (!real_bind_fb)
-    real_bind_fb = (void (*)(unsigned, unsigned))gl_get("glBindFramebuffer");
-  if (!real_bind_fb)
-    real_bind_fb = (void (*)(unsigned, unsigned))gl_get("glBindFramebufferOES");
+  if (!real_bind_fb) {
+    dcr_gl_lookup("glBindFramebuffer");
+    if (!real_bind_fb)
+      real_bind_fb =
+          (void (*)(unsigned, unsigned))resolve_real("glBindFramebuffer", &my_glBindFramebuffer);
+    if (!real_bind_fb) {
+      dcr_gl_lookup("glBindFramebufferOES");
+      if (!real_bind_fb)
+        real_bind_fb =
+            (void (*)(unsigned, unsigned))resolve_real("glBindFramebufferOES", &my_glBindFramebuffer);
+    }
+  }
   g_fbo = fb;
+  {
+    static unsigned seen;
+    if (seen < 8) {
+      seen++;
+      debugPrintf("[gl] glBindFramebuffer(0x%x, %u) real %p\n", target, fb, (void *)real_bind_fb);
+    }
+  }
   if (real_bind_fb)
     real_bind_fb(target, fb);
 }
 
 static const unsigned char *my_glGetString(unsigned name) {
-  if (!real_get_string)
-    real_get_string = (const unsigned char *(*)(unsigned))gl_get("glGetString");
-  if (name != GL_EXTENSIONS) {
-    return real_get_string ? real_get_string(name) : (const unsigned char *)"";
+  if (!real_get_string) {
+    dcr_gl_lookup("glGetString");
+    if (!real_get_string)
+      real_get_string =
+          (const unsigned char *(*)(unsigned))resolve_real("glGetString", &my_glGetString);
   }
+  if (!real_get_string)
+    return (const unsigned char *)"";
+  {
+    static unsigned seen;
+    if (seen < 8) {
+      seen++;
+      debugPrintf("[gl] glGetString(0x%x)\n", name);
+    }
+  }
+  if (name != GL_EXTENSIONS)
+    return real_get_string(name);
   static char ext[4096];
   static int built;
   if (!built) {
     built = 1;
-    const char *base = real_get_string ? (const char *)real_get_string(GL_EXTENSIONS) : "";
+    const char *base = (const char *)real_get_string(GL_EXTENSIONS);
     if (!base)
       base = "";
     snprintf(ext, sizeof ext, "%s GL_AMD_compressed_ATC_texture GL_AMD_compressed_3DC_texture",
@@ -275,12 +322,12 @@ static void my_glCompressedTexImage2D(unsigned target, int level, unsigned ifmt,
                                       int border, int image_size, const void *data) {
   if (!real_teximage2d)
     real_teximage2d =
-        (void (*)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *))gl_get(
-            "glTexImage2D");
+        (void (*)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *))resolve_real(
+            "glTexImage2D", &my_glCompressedTexImage2D);
   if (!real_compressed)
     real_compressed =
-        (void (*)(unsigned, int, unsigned, int, int, int, int, const void *))gl_get(
-            "glCompressedTexImage2D");
+        (void (*)(unsigned, int, unsigned, int, int, int, int, const void *))resolve_real(
+            "glCompressedTexImage2D", &my_glCompressedTexImage2D);
   const int kind = r6_atc_format(ifmt);
   if (!kind || !data || w <= 0 || h <= 0 || !real_teximage2d) {
     if (real_compressed)
@@ -308,10 +355,16 @@ static void my_glCompressedTexImage2D(unsigned target, int level, unsigned ifmt,
 uintptr_t port_gl_wrap(const char *name, uintptr_t real) {
   if (!name)
     return 0;
-  if (!strcmp(name, "glViewport"))
+  if (!strcmp(name, "glViewport")) {
+    if (!real_viewport && real)
+      real_viewport = (void (*)(int, int, int, int))real;
     return (uintptr_t)&my_glViewport;
-  if (!strcmp(name, "glScissor"))
+  }
+  if (!strcmp(name, "glScissor")) {
+    if (!real_scissor && real)
+      real_scissor = (void (*)(int, int, int, int))real;
     return (uintptr_t)&my_glScissor;
+  }
   if (!strcmp(name, "glBindFramebuffer")) {
     if (!real_bind_fb && real)
       real_bind_fb = (void (*)(unsigned, unsigned))real;

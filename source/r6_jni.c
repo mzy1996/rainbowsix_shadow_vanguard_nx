@@ -570,6 +570,22 @@ static jvalue h_exit(JObj *self, const jvalue *a, const JMethod *m) {
   return jv_none();
 }
 
+/* Game.db() / Game.dc() are GLUtils.Device.a(), the device id the licence
+ * check hashes: on the phone GLUtils.Device.b is TelephonyManager's IMEI.
+ * The port answers a fixed, phone-shaped id so the check gets a stable value
+ * instead of NULL (which made it throw GetByteArrayRegion on a null array). */
+static jvalue h_device_id_bytes(JObj *self, const jvalue *a, const JMethod *m) {
+  (void)self, (void)a, (void)m;
+  static const char id[] = "353918055080000";
+  return byte_array(id, (int)sizeof id - 1);
+}
+
+static jvalue h_device_id_str(JObj *self, const jvalue *a, const JMethod *m) {
+  (void)self, (void)a, (void)m;
+  static const char id[] = "353918055080000";
+  return str_ret(id);
+}
+
 static jvalue h_trophy(JObj *self, const jvalue *a, const JMethod *m) {
   (void)self, (void)m;
   debugPrintf("[jni] notifyTrophy(%d)\n", iarg(a, 0));
@@ -652,6 +668,12 @@ const JMethodDef jni_method_defs[] = {    /* GLResLoader */
     {PKG "Game", "isSlideEnable", NULL, h_yes},
     {PKG "Game", "isSlideChange", NULL, h_no},
     {PKG "Game", "Exit", NULL, h_exit},
+    {PKG "Game", "db", NULL, h_device_id_bytes},
+    {PKG "Game", "dc", NULL, h_device_id_bytes},
+    {PKG "GLUtils$Device", "getDeviceId", NULL, h_device_id_str},
+    {PKG "GLUtils$Device", "getIMEI", NULL, h_device_id_str},
+    {PKG "GLUtils$Device", "getUserAgent", NULL, h_user_agent},
+    {PKG "GLUtils$Device", "getHostName", NULL, h_host_name},
     {PKG "Game", "sendAppToBackground", NULL, h_void},
     {PKG "Game", "SetReorientation", NULL, h_logged_void},
     {PKG "Game", "SetDeviceMute", NULL, h_logged_void},
