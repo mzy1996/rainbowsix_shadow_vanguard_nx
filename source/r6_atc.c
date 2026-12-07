@@ -24,9 +24,16 @@
 
 #include "r6.h"
 
+/* The AMD ATC values. Note the third one: Mesa's GLES2/gl2ext.h defines
+ * GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD as 0x87EE, not the 0x8C94 a "next after
+ * the other two" guess gives -- and the Xperia Play data set uses it for
+ * every menu background. Getting it wrong left those textures unuploaded
+ * (Mesa: GL_INVALID_ENUM) and the menu showed green. 0x8C94 is accepted too:
+ * some header generations spell it that way. */
 #define GL_ATC_RGB_AMD 0x8C92
 #define GL_ATC_RGBA_EXPLICIT_ALPHA_AMD 0x8C93
-#define GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD 0x8C94
+#define GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD 0x87EE
+#define GL_ATC_RGBA_INTERPOLATED_ALPHA_ALT 0x8C94
 
 static inline uint8_t expand5(uint32_t v) { return (uint8_t)((v << 3) | (v >> 2)); }
 static inline uint8_t expand6(uint32_t v) { return (uint8_t)((v << 2) | (v >> 4)); }
@@ -96,7 +103,8 @@ int r6_atc_format(unsigned int gl_format) {
   switch (gl_format) {
   case GL_ATC_RGB_AMD: return 1;
   case GL_ATC_RGBA_EXPLICIT_ALPHA_AMD: return 2;
-  case GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD: return 3;
+  case GL_ATC_RGBA_INTERPOLATED_ALPHA_AMD:
+  case GL_ATC_RGBA_INTERPOLATED_ALPHA_ALT: return 3;
   default: return 0;
   }
 }
