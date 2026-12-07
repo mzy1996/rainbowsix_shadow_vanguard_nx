@@ -105,8 +105,14 @@ static void emit_touch(fn_touch fn, int id, int x, int y) {
   /* Java's onTouchEvent passes (x, y, pointerId): the engine's native is
    * Game_nativeTouchPressed(int x, int y, int id), and its first two
    * arguments go straight into notifyTouchPress. */
-  if (fn)
-    fn(g_jni_env, g_r6_cls_game, x, y, id);
+  if (!fn)
+    return;
+  static unsigned seen;
+  if (seen < 12) {
+    seen++;
+    debugPrintf("[input] touch id=%d at %d,%d\n", id, x, y);
+  }
+  fn(g_jni_env, g_r6_cls_game, x, y, id);
 }
 
 /* ------------------------------------------------------------- the touch
@@ -172,6 +178,11 @@ static void pad_stick(int pad, float sx, float sy, int cx, int cy) {
     p->active = 1;
     p->x = x;
     p->y = y;
+    static unsigned seen;
+    if (seen < 8) {
+      seen++;
+      debugPrintf("[input] pad %d pressed at %d,%d (stick %.2f,%.2f)\n", pad, x, y, sx, sy);
+    }
     if (f_pad_pressed)
       f_pad_pressed(g_jni_env, g_r6_cls_game, x, y, pad);
   } else if (x != p->x || y != p->y) {
