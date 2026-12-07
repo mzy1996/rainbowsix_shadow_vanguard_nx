@@ -153,6 +153,7 @@ static const CfgMigrate k_migrate[] = {
     {"controls", "weapon_y", "30", "21", 3},
     {"controls", "grenade_x", "770", "774", 3},
     {"controls", "grenade_y", "115", "117", 3},
+    {"controls", "invert_move_y", "false", "true", 4},
 };
 
 static const CfgTable k_table = {
@@ -160,7 +161,7 @@ static const CfgTable k_table = {
     .nopts = CFG_COUNT(k_opts),
     .migrate = k_migrate,
     .nmigrate = CFG_COUNT(k_migrate),
-    .version = 3,
+    .version = 4,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the
@@ -203,6 +204,8 @@ static void apply(void) {
               g_r6_cfg.stick_x, g_r6_cfg.stick_y, g_r6_cfg.stick_r, g_r6_cfg.camera_x,
               g_r6_cfg.camera_y, g_r6_cfg.camera_r, g_r6_cfg.fire_x, g_r6_cfg.fire_y,
               g_r6_cfg.aim_x, g_r6_cfg.aim_y);
+  debugPrintf("[cfg] move_y: invert %d (forward pushes the touch %s), look invert %d\n",
+              g_r6_cfg.invert_move_y, g_r6_cfg.invert_move_y ? "down" : "up", g_r6_cfg.invert_y);
   debugPrintf("[cfg] hud: sprint %d,%d  crouch %d,%d  weapon %d,%d  grenade %d,%d\n",
               g_r6_cfg.sprint_x, g_r6_cfg.sprint_y, g_r6_cfg.crouch_x, g_r6_cfg.crouch_y,
               g_r6_cfg.weapon_x, g_r6_cfg.weapon_y, g_r6_cfg.grenade_x, g_r6_cfg.grenade_y);
