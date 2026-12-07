@@ -360,6 +360,14 @@ static void my_glCompressedTexImage2D(unsigned target, int level, unsigned ifmt,
     }
     return;
   }
+  {
+    static int seen;
+    if (seen < 8) {
+      seen++;
+      debugPrintf("[gl] compressed fmt 0x%x %dx%d border %d data %p -> driver (kind %d, tex %p)\n",
+                  ifmt, w, h, border, data, kind, (void *)real_teximage2d);
+    }
+  }
   if (real_compressed)
     real_compressed(target, level, ifmt, w, h, border, image_size, data);
 }

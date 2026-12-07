@@ -66,6 +66,11 @@ typedef void (*fn_key)(void *env, void *thiz, int keycode);
 static fn_touch f_pressed, f_moved, f_released;
 static fn_touch f_pad_pressed, f_pad_moved, f_pad_released;
 static fn_key f_key_down, f_key_up;
+/* The "Is..." natives are setters: Java calls them before every event to say
+ * where the event comes from (nativeIsTouchPad(0) for a screen touch, 1 plus
+ * a side for a touchpad). notifyTouchPress() branches on that global first
+ * and, outside gameplay, drops a touch it believes is a touchpad one. */
+static fn_key f_pad_set, f_lpad_set, f_rpad_set;
 
 typedef struct {
   int down;
@@ -101,6 +106,16 @@ static void emit_key(int key, int down) {
     f_key_up(g_jni_env, g_r6_cls_game, key);
 }
 
+/* pad: -1 screen touch, 0 left touchpad, 1 right touchpad. */
+static void device_mode(int pad) {
+  if (f_pad_set)
+    f_pad_set(g_jni_env, g_r6_cls_game, pad >= 0 ? 1 : 0);
+  if (f_lpad_set)
+    f_lpad_set(g_jni_env, g_r6_cls_game, pad < 0 ? -1 : (pad == 0 ? 1 : 0));
+  if (f_rpad_set)
+    f_rpad_set(g_jni_env, g_r6_cls_game, pad < 0 ? -1 : (pad == 1 ? 1 : 0));
+}
+
 static void emit_touch(fn_touch fn, int id, int x, int y) {
   /* Java's onTouchEvent passes (x, y, pointerId): the engine's native is
    * Game_nativeTouchPressed(int x, int y, int id), and its first two
@@ -112,6 +127,7 @@ static void emit_touch(fn_touch fn, int id, int x, int y) {
     seen++;
     debugPrintf("[input] touch id=%d at %d,%d\n", id, x, y);
   }
+  device_mode(-1);
   fn(g_jni_env, g_r6_cls_game, x, y, id);
 }
 
@@ -167,6 +183,7 @@ static void pad_stick(int pad, float sx, float sy, int cx, int cy) {
   if (mag < dead) {
     if (p->active) {
       p->active = 0;
+      device_mode(pad);
       if (f_pad_released)
         f_pad_released(g_jni_env, g_r6_cls_game, p->x, p->y, pad);
     }
@@ -183,11 +200,13 @@ static void pad_stick(int pad, float sx, float sy, int cx, int cy) {
       seen++;
       debugPrintf("[input] pad %d pressed at %d,%d (stick %.2f,%.2f)\n", pad, x, y, sx, sy);
     }
+    device_mode(pad);
     if (f_pad_pressed)
       f_pad_pressed(g_jni_env, g_r6_cls_game, x, y, pad);
   } else if (x != p->x || y != p->y) {
     p->x = x;
     p->y = y;
+    device_mode(pad);
     if (f_pad_moved)
       f_pad_moved(g_jni_env, g_r6_cls_game, x, y, pad);
   }
@@ -202,6 +221,10 @@ void r6_input_init(void) {
   f_pad_released = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadReleased");
   f_key_down = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeSetOnKeyDown");
   f_key_up = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeSetOnKeyUp");
+  f_pad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsTouchPad");
+  f_lpad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsLeftTouchPad");
+  f_rpad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsRightTouchPad");
+  device_mode(-1);
 
   const Result rc = rt_pad_setup(1, 1);
   s_pad_ready = R_SUCCEEDED(rc);
