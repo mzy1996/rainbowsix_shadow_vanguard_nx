@@ -44,6 +44,8 @@ extern JObj *g_r6_cls_device;
 int r6_gl_init(void);
 const char *r6_gl_error(void);
 void r6_gl_swap(void);
+void r6_gl_present(void);
+void r6_intro_play(void);
 void r6_gl_set_interval(int interval);
 void r6_gl_size(int *w, int *h);
 int r6_gl_is_es2(void);

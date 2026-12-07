@@ -172,6 +172,17 @@ void r6_gl_set_interval(int interval) {
     b_eglSwapInterval(s_dpy, interval);
 }
 
+/* A plain present, for the intro (no frame hooks, no boost bookkeeping). */
+void r6_gl_present(void) {
+  static int first = 1;
+  if (first) {
+    first = 0;
+    dcr_boost_first_picture();
+  }
+  if (s_dpy && s_surf)
+    b_eglSwapBuffers(s_dpy, s_surf);
+}
+
 void r6_gl_swap(void) {
   static int first = 1;
   if (first) {

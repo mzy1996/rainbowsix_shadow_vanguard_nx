@@ -33,3 +33,8 @@ __pycache__/
 # Logs and captures
 *.log
 capture-*.bmp
+
+# The intro, built from the player's own video by tools/make_intro.py
+LOGO.mjpeg
+logo.mjpeg
+intro.mjpeg

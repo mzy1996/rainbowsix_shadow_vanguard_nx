@@ -79,3 +79,14 @@ libnx32, libnx, devkitPro; Mesa and the nouveau driver; stb_vorbis (public
 domain). The ATC decoder follows nova2_nx's, which was checked against the
 game's own font atlas. Rainbow Six: Shadow Vanguard is (c) Gameloft; this
 package contains none of it.
+
+Logo video (optional)
+---------------------
+The Gameloft logo the phone plays before the game can be played by the port
+too. Build LOGO.mjpeg from your own copy of the game's video:
+
+  python3 tools/make_intro.py "LOGO_Gameloft_480x800.mp4" LOGO.mjpeg
+
+and copy it next to the NRO (sdmc:/switch/rainbowsix_shadow_vanguard_nx/
+LOGO.mjpeg). Without it the engine starts straight away. Any button or a
+touch skips the logo.

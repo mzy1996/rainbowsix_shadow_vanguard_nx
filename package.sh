@@ -22,6 +22,10 @@ STAGE=$(mktemp -d)
 mkdir -p "$STAGE/rainbowsix_shadow_vanguard_nx"
 cp launcher/rainbowsix_shadow_vanguard_nx.nro "$STAGE/rainbowsix_shadow_vanguard_nx/"
 cp dist/README.txt "$STAGE/rainbowsix_shadow_vanguard_nx/README.txt" 2>/dev/null || true
+# The logo, when it has been built from the player's own video (tools/make_intro.py).
+if [ -f LOGO.mjpeg ]; then
+  cp LOGO.mjpeg "$STAGE/rainbowsix_shadow_vanguard_nx/LOGO.mjpeg"
+fi
 
 PY=python3
 command -v "$PY" >/dev/null 2>&1 || PY=python

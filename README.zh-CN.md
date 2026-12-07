@@ -104,6 +104,19 @@ NSO/NPDM 有问题时构建直接失败，而不是等到机器上。
 引擎的音频调用（`GLMediaPlayer`）由 `source/r6_audio.c` 的混音器应答，
 声音从 `data/audio.zip` 里的 1668 个文件按需解码。
 
+
+## LOGO 视频（可选）
+
+手机上由 Java 层播放的 Gameloft logo，现在由移植层自己播：把 `LOGO.mjpeg`
+放在 NRO 同目录即可。从你自己的游戏视频生成：
+
+```sh
+python3 tools/make_intro.py "LOGO_Gameloft_480x800.mp4" LOGO.mjpeg
+```
+
+（即 `data/video/` 里那个文件）。没有这个文件就直接进引擎；播放中按任意键或
+触摸可跳过。播放器在 `source/r6_intro.c`，与 MC2BP_NX / nova_nx 用同一个
+MJPG 容器。
 ## 致谢
 
 * [android32 / dcr32](https://github.com/aks796/android32) —— 32 位运行时。

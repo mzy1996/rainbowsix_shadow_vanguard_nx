@@ -308,6 +308,13 @@ void port_run(void) {
     fatal_error("The graphics could not start:\n%s\n\n(debug.log has the EGL details.)",
                 r6_gl_error());
   r6_gl_set_interval(g_r6_cfg.swap_interval);
+
+  /* The Gameloft logo, where the phone's Java played it: before the engine's
+   * first entry point. Any button or a touch skips it; without LOGO.mjpeg the
+   * engine starts straight away. */
+  r6_intro_play();
+  r6_gl_set_interval(g_r6_cfg.swap_interval);
+
   r6_audio_init();
   r6_input_init();
 

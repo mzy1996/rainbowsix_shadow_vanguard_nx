@@ -118,6 +118,20 @@ Gameloft's injected `libStormGLOFT.so`, which the port does not need. The
 engine's audio calls (`GLMediaPlayer`) are answered by a mixer that reads the
 1668 sounds inside `data/audio.zip` (`source/r6_audio.c`).
 
+
+## Logo video (optional)
+
+The Gameloft logo the phone's Java layer played before the game is played by
+the port itself, from `LOGO.mjpeg` next to the NRO. Build it from your own
+copy of the game's video:
+
+```sh
+python3 tools/make_intro.py "LOGO_Gameloft_480x800.mp4" LOGO.mjpeg
+```
+
+(the file that ships in `data/video/`). Without it the engine starts straight
+away; any button or a touch skips it. The player is `source/r6_intro.c`, the
+same MJPG container the MC2BP_NX and nova_nx ports use.
 ## Credits
 
 * [android32 / dcr32](https://github.com/aks796/android32) — the 32-bit
