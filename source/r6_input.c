@@ -55,12 +55,17 @@ static fn_touch f_pressed, f_moved, f_released;
 /* Clears the touchpad flag: every event here is an ordinary screen touch. */
 static fn_key f_pad_set, f_lpad_set, f_rpad_set;
 
-static PadState s_pad;
+/* One PadState per slot: re-initialising a single one twice a frame made the
+ * second read come back empty, so the sticks flickered between "deflected"
+ * and "centred" and re-pressed the HUD every other frame. */
+static PadState s_pads[2];
 static int s_pad_ready;
 static u64 s_prev_buttons;
 
 /* ------------------------------------------------------------ touch out */
 static int s_live[32]; /* which ids are down, so nothing is sent blind */
+
+static void t_move(int id, int x, int y);
 
 static void set_screen_mode(void) {
   static int done;
@@ -78,6 +83,10 @@ static void set_screen_mode(void) {
 static void t_down(int id, int x, int y) {
   if (!f_pressed)
     return;
+  if (s_live[id & 31]) { /* already down: this is a move, not a new press */
+    t_move(id, x, y);
+    return;
+  }
   set_screen_mode();
   s_live[id & 31] = 1;
   static unsigned seen;
@@ -174,24 +183,37 @@ static int clamp_i(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v
 static void stick_move(float sx, float sy) {
   Drag *d = &s_move;
   const float dz = g_r6_cfg.deadzone;
-  if (sx * sx + sy * sy < dz * dz) {
+  const float mag = sqrtf(sx * sx + sy * sy);
+  /* Release a little below the engage threshold: a stick resting on the edge
+   * would otherwise chatter between press and release every frame. */
+  const float off = dz * 0.7f;
+  /* The HUD's stick floats: the engine puts its base where the finger lands
+   * (the screenshot shows the base following the press), so the press has to
+   * be at the base and the deflection is the move that follows it. Pressing
+   * at the deflected point made the base land there and the delta came out
+   * zero -- the character never walked. */
+  if (d->active ? mag < off : mag < dz) {
     if (d->active) {
       d->active = 0;
       t_up(ID_STICK, d->x, d->y);
     }
     return;
   }
-  const int x = clamp_i(g_r6_cfg.stick_x + (int)(sx * (float)g_r6_cfg.stick_r), 0, ENG_W - 1);
-  const int y = clamp_i(g_r6_cfg.stick_y - (int)(sy * (float)g_r6_cfg.stick_r), 0, ENG_H - 1);
+  const int tx = clamp_i(g_r6_cfg.stick_x + (int)(sx * (float)g_r6_cfg.stick_r), 0, ENG_W - 1);
+  const int ty = clamp_i(g_r6_cfg.stick_y - (int)(sy * (float)g_r6_cfg.stick_r), 0, ENG_H - 25);
   if (!d->active) {
     d->active = 1;
-    d->x = x;
-    d->y = y;
-    t_down(ID_STICK, x, y);
-  } else if (x != d->x || y != d->y) {
-    d->x = x;
-    d->y = y;
-    t_move(ID_STICK, x, y);
+    /* down at the base, then the deflection on the very next frame */
+    d->x = g_r6_cfg.stick_x;
+    d->y = g_r6_cfg.stick_y;
+    t_down(ID_STICK, d->x, d->y);
+    t_move(ID_STICK, tx, ty);
+    d->x = tx;
+    d->y = ty;
+  } else if (tx != d->x || ty != d->y) {
+    d->x = tx;
+    d->y = ty;
+    t_move(ID_STICK, tx, ty);
   }
 }
 
@@ -200,7 +222,9 @@ static void stick_look(float sx, float sy) {
   const float dz = g_r6_cfg.deadzone;
   if (g_r6_cfg.invert_y)
     sy = -sy;
-  if (sx * sx + sy * sy < dz * dz) {
+  const float mag = sqrtf(sx * sx + sy * sy);
+  const float off = dz * 0.7f;
+  if (d->active ? mag < off : mag < dz) {
     if (d->active) {
       d->active = 0;
       t_up(ID_CAMERA, d->x, d->y);
@@ -216,6 +240,7 @@ static void stick_look(float sx, float sy) {
     d->y = cy;
     t_down(ID_CAMERA, cx, cy);
     /* The press itself must be followed by motion, or a fast flick is lost. */
+    t_move(ID_CAMERA, cx, cy);
   }
   const float step = 12.0f * g_r6_cfg.look_sensitivity;
   d->fx += sx * step;
@@ -329,11 +354,11 @@ void r6_input_init(void) {
               f_pressed ? "ok" : "MISSING", s_pad_ready ? "ok" : "failed");
 }
 
-static void read_slot(int slot, u64 *buttons, float sticks[4]) {
-  rt_pad_slot(&s_pad, slot);
-  padUpdate(&s_pad);
+static void read_slot(int which, int slot, u64 *buttons, float sticks[4]) {
+  rt_pad_slot(&s_pads[which], slot);
+  padUpdate(&s_pads[which]);
   float st[4] = {0, 0, 0, 0};
-  const u64 b = rt_pad_read(&s_pad, st);
+  const u64 b = rt_pad_read(&s_pads[which], st);
   *buttons |= b;
   for (int i = 0; i < 4; i++)
     if (fabsf(st[i]) > fabsf(sticks[i]))
@@ -353,8 +378,8 @@ void r6_input_poll(void) {
   u64 buttons = 0;
   float sticks[4] = {0, 0, 0, 0};
   if (s_pad_ready) {
-    read_slot(0, &buttons, sticks);
-    read_slot(RT_PAD_HANDHELD, &buttons, sticks);
+    read_slot(0, 0, &buttons, sticks);
+    read_slot(1, RT_PAD_HANDHELD, &buttons, sticks);
   }
   const u64 pressed = buttons & ~s_prev_buttons;
   const u64 released = ~buttons & s_prev_buttons;
