@@ -105,9 +105,11 @@ static const KeyMap k_keys[] = {
     {HidNpadButton_B, K_BUTTON_A, K_BUTTON_B},
     {HidNpadButton_X, K_BUTTON_Y, K_BUTTON_X},
     {HidNpadButton_Y, K_BUTTON_X, K_BUTTON_Y},
+    /* Shoulders and triggers both do the phone's L1/R1: those are the only
+     * gamepad keys notifyKeyPressed knows (aim and fire). */
     {HidNpadButton_L, K_BUTTON_L1, K_BUTTON_L1},
     {HidNpadButton_R, K_BUTTON_R1, K_BUTTON_R1},
-    {HidNpadButton_ZL, K_BUTTON_L2, K_BUTTON_L2},
+    {HidNpadButton_ZL, K_BUTTON_L1, K_BUTTON_L1},
     {HidNpadButton_ZR, K_BUTTON_R1, K_BUTTON_R1},
     {HidNpadButton_Up, K_DPAD_UP, K_DPAD_UP},
     {HidNpadButton_Down, K_DPAD_DOWN, K_DPAD_DOWN},
@@ -133,6 +135,24 @@ static void device_mode(int pad) {
     f_lpad_set(g_jni_env, g_r6_cls_game, 1);
   if (pad == 1 && f_rpad_set)
     f_rpad_set(g_jni_env, g_r6_cls_game, 1);
+}
+
+static void emit_key(int key, int down);
+
+/* Two physical buttons can send the same key (L and ZL are both L1), so the
+ * state is reference counted: the engine sees one press and one release. */
+static int s_key_refs[256];
+
+static void key_event(int key, int down) {
+  if (key < 0 || key > 255)
+    return;
+  if (down) {
+    if (s_key_refs[key]++ == 0)
+      emit_key(key, 1);
+  } else if (s_key_refs[key] > 0) {
+    if (--s_key_refs[key] == 0)
+      emit_key(key, 0);
+  }
 }
 
 static void emit_key(int key, int down) {
@@ -349,9 +369,9 @@ void r6_input_poll(void) {
     for (unsigned i = 0; i < sizeof k_keys / sizeof k_keys[0]; i++) {
       const int key = g_r6_cfg.button_layout ? k_keys[i].nintendo : k_keys[i].xperia;
       if (pressed & k_keys[i].button)
-        emit_key(key, 1);
+        key_event(key, 1);
       if (released & k_keys[i].button)
-        emit_key(key, 0);
+        key_event(key, 0);
     }
     s_prev_buttons = buttons;
     stick_move(sticks[0], sticks[1]);

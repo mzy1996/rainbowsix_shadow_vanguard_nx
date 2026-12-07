@@ -81,10 +81,9 @@ events.
 | **left stick** | move (left touchpad) | touch with the touchpad flag, around (170, 360) |
 | **right stick** | look (right touchpad) | touch with the touchpad flag, around (640, 240) |
 | **D-pad** | directions | key codes 19–22 |
-| **A / B / X / Y** | the PlayStation cluster | `xperia`: ○ / ✕ / △ / □ (positions); `nintendo`: ✕ / ○ / □ / △ |
-| **L** | aim | `BUTTON_L1` (102) |
+| **A / B / X / Y** | ✕ / ○ / □ / △ | 96 / 97 / 99 / 100 (`nintendo` labels; `xperia` swaps A/B and X/Y to the phone's positions) |
+| **L / ZL** | aim | `BUTTON_L1` (102) |
 | **R / ZR** | fire | `BUTTON_R1` (103) |
-| **ZL** | — | `BUTTON_L2` (104) |
 | **+ / −** | Start / Select | 108 / 109 |
 | **stick clicks** | Back / Menu | 4 / 82 |
 | **touch screen** | menus | passed through, scaled to 854x480 |

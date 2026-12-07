@@ -27,7 +27,7 @@ R6Config g_r6_cfg = {
     .look_pad_x = 640,
     .look_pad_y = 240,
     .pad_radius = 120,
-    .button_layout = 0,
+    .button_layout = 1,
 };
 
 static int s_fps = 60;
@@ -95,10 +95,12 @@ static const CfgOpt k_opts[] = {
     {"controls", "look_pad_y", "240", "Centre of the right stick's touch, y.",
      CFG_INT, NULL, &g_r6_cfg.look_pad_y, 0, 480, 0, 0},
 
-    {"controls", "button_layout", "xperia",
+    {"controls", "button_layout", "nintendo",
      "Which phone key each face button sends:\n"
-     "#   xperia   - positions match the phone (A=O, B=X, X=triangle, Y=square)\n"
-     "#   nintendo - labels match (A=X, B=O, X=square, Y=triangle)",
+     "#   nintendo - the Switch's own labels: A=X (96), B=O (97), X=square\n"
+     "#              (99), Y=triangle (100)\n"
+     "#   xperia   - the phone's positions instead: A=O, B=X, X=triangle,\n"
+     "#              Y=square (for muscle memory from the Xperia Play)",
      CFG_CHOICE, "xperia,nintendo", &g_r6_cfg.button_layout, 0, 0, 0, 0},
     CFG_ROW_BOOST(CFG_HELP_BOOST, NULL),
     CFG_ROW_GL_SELFTEST(NULL),
