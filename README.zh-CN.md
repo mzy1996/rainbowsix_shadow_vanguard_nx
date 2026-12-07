@@ -100,8 +100,10 @@ NSO/NPDM 有问题时构建直接失败，而不是等到机器上。
 `glViewport`/`glScissor` 放大 1.5 倍填满 1280x720（两者都是 16:9）。
 数据是 Adreno 的 **ATC** 贴图 profile，`source/r6_atc.c` 解码成 RGBA 再上传；
 手机上做这件事的是 Gameloft 注入的 `libStormGLOFT.so`，本移植不需要它。
-引擎的音频调用（`GLMediaPlayer`）由 `source/r6_audio.c` 的混音器应答，
-声音从 `data/audio.zip` 里的 1668 个文件按需解码。
+引擎的声音有两条路径，都由 `source/r6_audio.c` 混到 audout：一条是
+`GLMediaPlayer`（按需解码 `data/audio.zip` 里的 1668 个音效），另一条是引擎
+自带的 Vox 混音器——它自己打开 `android.media.AudioTrack` 并往里写 PCM，
+移植层用环形缓冲应答了 `getMinBufferSize` / `<init>` / `write` / `release`。
 
 
 ## LOGO 视频（可选）

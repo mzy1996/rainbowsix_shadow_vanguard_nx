@@ -88,6 +88,10 @@ void r6_audio_load_group(int id, int on);
 void r6_audio_swap_pool(int idx);
 void r6_audio_swap_all_pools(void);
 void r6_audio_set_swap_timer(int on);
+int r6_audio_track_min_buffer(int rate, int ch, int enc);
+void r6_audio_track_open(int rate, int ch, int enc, int bufsize);
+void r6_audio_track_close(void);
+int r6_audio_track_write(const void *data, int bytes);
 
 /* r6_jni.c -- the Java layer */
 void r6_jni_classes(void);

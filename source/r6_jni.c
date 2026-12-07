@@ -509,6 +509,44 @@ static jvalue h_set_swap_timer(JObj *self, const jvalue *a, const JMethod *m) {
   return jv_none();
 }
 
+/* ------------------------------------------------------- android.media.AudioTrack
+ * The engine's Vox mixer opens an AudioTrack of its own and writes s16 PCM
+ * into it (its string table has exactly <init>, getMinBufferSize, write and
+ * release). The port turns that into a ring the mixer plays, so the engine's
+ * stream and GLMediaPlayer's sounds come out of the same audout. */
+static jvalue h_at_min_buffer(JObj *self, const jvalue *a, const JMethod *m) {
+  (void)self, (void)m;
+  return jv_i(r6_audio_track_min_buffer(iarg(a, 0), iarg(a, 1), iarg(a, 2)));
+}
+
+static jvalue h_at_init(JObj *self, const jvalue *a, const JMethod *m) {
+  (void)self, (void)m;
+  /* (streamType, sampleRateInHz, channelConfig, audioFormat, bufferSizeBytes, mode) */
+  r6_audio_track_open(iarg(a, 1), iarg(a, 2), iarg(a, 3), iarg(a, 4));
+  return jv_none();
+}
+
+static jvalue h_at_write(JObj *self, const jvalue *a, const JMethod *m) {
+  (void)self, (void)m;
+  JObj *arr = (JObj *)a[0].l;
+  if (!arr || arr->kind != JK_ARRAY || !arr->a.data)
+    return jv_i(0);
+  int off = iarg(a, 1), size = iarg(a, 2);
+  if (off < 0)
+    off = 0;
+  if (size < 0 || off + size > (int)arr->a.len)
+    size = (int)arr->a.len - off;
+  if (size <= 0)
+    return jv_i(0);
+  return jv_i(r6_audio_track_write((const char *)arr->a.data + off, size));
+}
+
+static jvalue h_at_release(JObj *self, const jvalue *a, const JMethod *m) {
+  (void)self, (void)a, (void)m;
+  r6_audio_track_close();
+  return jv_none();
+}
+
 /* -------------------------------------------------------------------- Game */
 static jvalue h_manufacturer(JObj *self, const jvalue *a, const JMethod *m) {
   (void)self, (void)a, (void)m;
@@ -648,6 +686,16 @@ const JMethodDef jni_method_defs[] = {    /* GLResLoader */
     {PKG "GLMediaPlayer", "swapAllPools", NULL, h_swap_all},
     {PKG "GLMediaPlayer", "setSwapTimer", NULL, h_set_swap_timer},
 
+    /* android.media.AudioTrack: the engine's Vox mixer streams through it. */
+    {"android/media/AudioTrack", "<init>", NULL, h_at_init},
+    {"android/media/AudioTrack", "getMinBufferSize", NULL, h_at_min_buffer},
+    {"android/media/AudioTrack", "write", NULL, h_at_write},
+    {"android/media/AudioTrack", "release", NULL, h_at_release},
+    {"android/media/AudioTrack", "play", NULL, jni_h_void},
+    {"android/media/AudioTrack", "stop", NULL, jni_h_void},
+    {"android/media/AudioTrack", "pause", NULL, jni_h_void},
+    {"android/media/AudioTrack", "flush", NULL, jni_h_void},
+    {"android/media/AudioTrack", "setVolume", NULL, jni_h_void},
     /* Game: the platform queries */
     {PKG "Game", "GetManufacturer", NULL, h_manufacturer},
     {PKG "Game", "GetModel", NULL, h_model},

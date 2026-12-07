@@ -113,9 +113,14 @@ The engine is told its screen is the Xperia Play's 854x480 and the port scales
 `glViewport`/`glScissor` on the window by 1.5 to fill 1280x720 (both 16:9).
 Its ATC textures (the data set is the Adreno "ATC" profile) are decoded to
 RGBA in `source/r6_atc.c` and uploaded uncompressed; the phone did the same in
-Gameloft's injected `libStormGLOFT.so`, which the port does not need. The
-engine's audio calls (`GLMediaPlayer`) are answered by a mixer that reads the
-1668 sounds inside `data/audio.zip` (`source/r6_audio.c`).
+Gameloft's injected `libStormGLOFT.so`, which the port does not need.
+
+The engine's sound comes out of two paths, both mixed by `source/r6_audio.c`
+onto audout: its `GLMediaPlayer` calls (the mixer reads the 1668 sounds inside
+`data/audio.zip` on demand) and the engine's own Vox mixer, which opens an
+`android.media.AudioTrack` and streams PCM into it — the port answers
+`getMinBufferSize` / `<init>` / `write` / `release` with a ring buffer that the
+same mixer plays.
 
 
 ## Logo video (optional)

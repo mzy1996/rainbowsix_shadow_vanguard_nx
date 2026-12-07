@@ -355,9 +355,27 @@ static void clip_release(Clip *c) {
 }
 
 /* --------------------------------------------------------------- mixer */
+/* The engine's AudioTrack ring (filled by the JNI handlers further down). */
+#define AT_CAP (48000u * 2u) /* two seconds of stereo at 48 kHz */
+static int16_t s_at[AT_CAP * 2];
+static unsigned s_at_w, s_at_r; /* frame counters (monotonic) */
+static int s_at_rate = 48000, s_at_ch = 2;
+static int s_at_open;
+
 static void mix(int16_t *out, int frames, void *ud) {
   (void)ud;
   memset(out, 0, (size_t)frames * 2 * sizeof(int16_t));
+  /* The engine's own AudioTrack stream first. */
+  if (s_at_open) {
+    unsigned avail = s_at_w - s_at_r;
+    int n = (unsigned)frames < avail ? frames : (int)avail;
+    for (int i = 0; i < n; i++) {
+      const unsigned idx = (s_at_r + (unsigned)i) % AT_CAP;
+      out[i * 2] = s_at[idx * 2];
+      out[i * 2 + 1] = s_at[idx * 2 + 1];
+    }
+    s_at_r += (unsigned)n;
+  }
   for (int v = 0; v < MAX_VOICES; v++) {
     Voice *vo = &s_voices[v];
     if (!vo->active || vo->paused || !vo->clip)
@@ -386,6 +404,101 @@ static void mix(int16_t *out, int frames, void *ud) {
       vo->pos += vo->step;
     }
   }
+}
+
+/* ------------------------------------------------------- Android AudioTrack
+ * The engine's Vox mixer does not go through GLMediaPlayer: it opens an
+ * android.media.AudioTrack itself (getMinBufferSize / <init> / write /
+ * release, the four names in its string table) and streams s16 PCM into it.
+ * The port answers that with a ring of decoded frames that the mixer below
+ * adds to its output, so the engine's stream and the port's own sound share
+ * audout. write() blocks while the ring is full, which is what paces the
+ * engine's audio thread -- a real AudioTrack does the same.
+ */
+
+
+int r6_audio_track_min_buffer(int rate, int ch, int enc) {
+  (void)enc;
+  if (rate <= 0)
+    rate = 48000;
+  const int bytes = (ch == 4 ? 2 : 4);
+  int n = rate / 10 * bytes; /* 100 ms */
+  if (n < 4096)
+    n = 4096;
+  return n;
+}
+
+void r6_audio_track_open(int rate, int ch, int enc, int bufsize) {
+  (void)enc;
+  s_at_rate = rate > 0 ? rate : 48000;
+  s_at_ch = ch == 4 ? 1 : 2;
+  s_at_w = s_at_r = 0;
+  s_at_open = 1;
+  debugPrintf("[audio] AudioTrack: %d Hz, %d ch, buffer %d bytes\n", s_at_rate, s_at_ch, bufsize);
+}
+
+void r6_audio_track_close(void) {
+  if (s_at_open)
+    debugPrintf("[audio] AudioTrack released\n");
+  s_at_open = 0;
+  s_at_w = s_at_r = 0;
+}
+
+int r6_audio_track_write(const void *data, int bytes) {
+  if (!s_at_open || !data || bytes <= 0)
+    return bytes > 0 ? bytes : 0;
+  const int16_t *src = (const int16_t *)data;
+  const int ch = s_at_ch;
+  const int frames_in = bytes / (2 * ch);
+  if (frames_in <= 0)
+    return bytes;
+  const double step = (double)s_at_rate / 48000.0;
+  const int frames_out = (int)((double)frames_in / step);
+  int need = frames_out;
+  if (need <= 0)
+    return bytes;
+
+  /* Wait for room (up to ~200 ms), then drop the oldest frames if the
+   * engine is ahead: blocking forever would hang its audio thread if the
+   * device paused. */
+  int waited = 0;
+  while (s_at_open && (int)(AT_CAP - (s_at_w - s_at_r)) < need && waited < 200) {
+    svcSleepThread(1000000LL);
+    waited++;
+  }
+  if (s_at_open && (int)(AT_CAP - (s_at_w - s_at_r)) < need) {
+    const unsigned keep = AT_CAP - (unsigned)need;
+    s_at_r = s_at_w - keep;
+  }
+
+  for (int i = 0; i < frames_out; i++) {
+    const double sp = (double)i * step;
+    const int i0 = (int)sp;
+    if (i0 >= frames_in)
+      break;
+    const int i1 = i0 + 1 < frames_in ? i0 + 1 : i0;
+    const float f = (float)(sp - i0);
+    const int16_t a0 = src[(size_t)i0 * ch];
+    const int16_t a1 = src[(size_t)i1 * ch];
+    int16_t l = (int16_t)((float)a0 + ((float)a1 - (float)a0) * f);
+    int16_t r = l;
+    if (ch > 1) {
+      const int16_t b0 = src[(size_t)i0 * ch + 1];
+      const int16_t b1 = src[(size_t)i1 * ch + 1];
+      r = (int16_t)((float)b0 + ((float)b1 - (float)b0) * f);
+    }
+    const unsigned idx = s_at_w % AT_CAP;
+    s_at[idx * 2] = l;
+    s_at[idx * 2 + 1] = r;
+    s_at_w++;
+  }
+  static unsigned logged;
+  if (logged < 4) {
+    logged++;
+    debugPrintf("[audio] AudioTrack: %d bytes in, %d frames out (rate %d, ch %d)\n", bytes,
+                frames_out, s_at_rate, ch);
+  }
+  return bytes;
 }
 
 /* ------------------------------------------------------------- the API */
