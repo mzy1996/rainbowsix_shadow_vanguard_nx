@@ -23,24 +23,24 @@ R6Config g_r6_cfg = {
     .invert_y = 0,
     .deadzone = 0.18f,
     /* The HUD, read off the game's own 854x480 layout. */
-    .stick_x = 159,
-    .stick_y = 427,
-    .stick_r = 35,
+    .stick_x = 122,
+    .stick_y = 376,
+    .stick_r = 34,
     .camera_x = 427,
     .camera_y = 240,
     .camera_r = 150,
     .fire_x = 700,
     .fire_y = 300,
-    .aim_x = 832,
-    .aim_y = 460,
-    .sprint_x = 540,
-    .sprint_y = 460,
-    .crouch_x = 23,
-    .crouch_y = 452,
-    .weapon_x = 800,
-    .weapon_y = 30,
-    .grenade_x = 770,
-    .grenade_y = 115,
+    .aim_x = 828,
+    .aim_y = 461,
+    .sprint_x = 532,
+    .sprint_y = 461,
+    .crouch_x = 24,
+    .crouch_y = 448,
+    .weapon_x = 798,
+    .weapon_y = 21,
+    .grenade_x = 774,
+    .grenade_y = 117,
 };
 
 static int s_fps = 60;
@@ -139,7 +139,20 @@ static const CfgOpt k_opts[] = {
  * leaves it, which is why walking forward did nothing while walking back,
  * clamped to the screen edge, still worked). */
 static const CfgMigrate k_migrate[] = {
-    {"controls", "stick_r", "52", "35", 2},
+    {"controls", "stick_r", "52", "34", 3},
+    {"controls", "stick_r", "35", "34", 3},
+    {"controls", "stick_x", "159", "122", 3},
+    {"controls", "stick_y", "427", "376", 3},
+    {"controls", "aim_x", "832", "828", 3},
+    {"controls", "aim_y", "460", "461", 3},
+    {"controls", "sprint_x", "540", "532", 3},
+    {"controls", "sprint_y", "460", "461", 3},
+    {"controls", "crouch_x", "23", "24", 3},
+    {"controls", "crouch_y", "452", "448", 3},
+    {"controls", "weapon_x", "800", "798", 3},
+    {"controls", "weapon_y", "30", "21", 3},
+    {"controls", "grenade_x", "770", "774", 3},
+    {"controls", "grenade_y", "115", "117", 3},
 };
 
 static const CfgTable k_table = {
@@ -147,7 +160,7 @@ static const CfgTable k_table = {
     .nopts = CFG_COUNT(k_opts),
     .migrate = k_migrate,
     .nmigrate = CFG_COUNT(k_migrate),
-    .version = 2,
+    .version = 3,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the
