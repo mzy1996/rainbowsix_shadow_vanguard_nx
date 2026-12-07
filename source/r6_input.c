@@ -173,7 +173,8 @@ static void swipe(int id, int x, int y, int dx, int dy) {
 typedef struct {
   int active;
   int x, y;
-  float fx, fy; /* camera: the float cursor */
+  int ramp; /* movement stick: frames left of the ramp to the target */
+  float fx, fy; /* the float cursor */
 } Drag;
 
 static Drag s_move, s_cam;
@@ -200,16 +201,41 @@ static void stick_move(float sx, float sy) {
     return;
   }
   const int tx = clamp_i(g_r6_cfg.stick_x + (int)(sx * (float)g_r6_cfg.stick_r), 0, ENG_W - 1);
-  const int ty = clamp_i(g_r6_cfg.stick_y - (int)(sy * (float)g_r6_cfg.stick_r), 0, ENG_H - 25);
+  const int ty = clamp_i(g_r6_cfg.stick_y - (int)(sy * (float)g_r6_cfg.stick_r), 0, ENG_H - 1);
+  {
+    static unsigned n;
+    if ((n++ % 30) == 0)
+      debugPrintf("[stick] axes %.2f,%.2f -> move %d,%d (base %d,%d)\n", (double)sx, (double)sy, tx,
+                  ty, g_r6_cfg.stick_x, g_r6_cfg.stick_y);
+  }
   if (!d->active) {
     d->active = 1;
-    /* down at the base, then the deflection on the very next frame */
+    /* down at the base, then walk to the deflection: the engine reads the
+     * motion of the touch, so one jump can be missed where a short ramp is
+     * not. */
     d->x = g_r6_cfg.stick_x;
     d->y = g_r6_cfg.stick_y;
+    d->fx = (float)d->x;
+    d->fy = (float)d->y;
     t_down(ID_STICK, d->x, d->y);
-    t_move(ID_STICK, tx, ty);
-    d->x = tx;
-    d->y = ty;
+    d->ramp = 3;
+  }
+  if (d->ramp > 0) {
+    d->fx += ((float)tx - d->fx) / (float)d->ramp;
+    d->fy += ((float)ty - d->fy) / (float)d->ramp;
+    d->ramp--;
+    const int rx = clamp_i((int)d->fx, 0, ENG_W - 1);
+    const int ry = clamp_i((int)d->fy, 0, ENG_H - 1);
+    if (rx != d->x || ry != d->y) {
+      d->x = rx;
+      d->y = ry;
+      t_move(ID_STICK, rx, ry);
+    }
+    if (d->ramp == 0) {
+      d->x = tx;
+      d->y = ty;
+      t_move(ID_STICK, tx, ty);
+    }
   } else if (tx != d->x || ty != d->y) {
     d->x = tx;
     d->y = ty;

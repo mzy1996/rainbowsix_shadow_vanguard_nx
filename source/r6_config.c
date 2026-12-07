@@ -24,7 +24,7 @@ R6Config g_r6_cfg = {
     /* The HUD, read off the game's own 854x480 layout. */
     .stick_x = 159,
     .stick_y = 427,
-    .stick_r = 52,
+    .stick_r = 35,
     .camera_x = 427,
     .camera_y = 240,
     .camera_r = 150,
@@ -89,8 +89,12 @@ static const CfgOpt k_opts[] = {
      &g_r6_cfg.stick_x, 0, 854, 0, 0},
     {"controls", "stick_y", "427", "Movement stick centre, y.", CFG_INT, NULL,
      &g_r6_cfg.stick_y, 0, 480, 0, 0},
-    {"controls", "stick_r", "52", "How far a full deflection moves the touch.",
-     CFG_INT, "30,40,52,64,80", &g_r6_cfg.stick_r, 0, 0, 0, 0},
+    {"controls", "stick_r", "35",
+     "How far a full deflection moves the touch from the base. The HUD's stick\n"
+     "# disc is about 52 px across and the engine keeps the deflection inside\n"
+     "# it, so this stays well within the disc: 35 is about two thirds of the\n"
+     "# full throw, past any dead zone and short of the rim.",
+     CFG_INT, "25,35,45,52", &g_r6_cfg.stick_r, 0, 0, 0, 0},
     {"controls", "camera_x", "427", "Camera drag centre, x.", CFG_INT, NULL,
      &g_r6_cfg.camera_x, 0, 854, 0, 0},
     {"controls", "camera_y", "240", "Camera drag centre, y.", CFG_INT, NULL,
@@ -123,10 +127,21 @@ static const CfgOpt k_opts[] = {
     CFG_ROW_LOG_JNI(CFG_HELP_LOG_JNI, &g_r6_cfg.log_jni),
 };
 
+/* A file written by an earlier build keeps what it has, so a default that
+ * changes has to be migrated: build 202612070604 wrote stick_r = 52, which
+ * sits on the rim of the HUD's stick disc (the engine drops a deflection that
+ * leaves it, which is why walking forward did nothing while walking back,
+ * clamped to the screen edge, still worked). */
+static const CfgMigrate k_migrate[] = {
+    {"controls", "stick_r", "52", "35", 2},
+};
+
 static const CfgTable k_table = {
     .opts = k_opts,
     .nopts = CFG_COUNT(k_opts),
-    .version = 1,
+    .migrate = k_migrate,
+    .nmigrate = CFG_COUNT(k_migrate),
+    .version = 2,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the
