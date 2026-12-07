@@ -1,0 +1,87 @@
+/* r6.h -- shared state of the Rainbow Six: Shadow Vanguard port. MIT. */
+#ifndef R6_H
+#define R6_H
+
+#include <stdint.h>
+
+#include "jni.h"
+#include "so_util.h"
+
+typedef struct R6Config {
+  int fps60;      /* 60 or 30 Hz present */
+  int engine_w;   /* the size the engine believes it renders at (854x480) */
+  int engine_h;
+  int language;   /* 0 en, 1 de, 2 fr, 3 it, 4 es, 5 jp, 6 ru, 7 zh */
+  int gpu_type;   /* what Java's Game.getGPUInfo() answers; 2 = Adreno class */
+  int scale_mode; /* 0 stretch to the window, 1 keep 16:9 */
+  int log_jni;
+  int swap_interval;
+} R6Config;
+
+extern R6Config g_r6_cfg;
+extern so_module g_r6_mod;
+extern int g_r6_frame_no;
+extern int g_r6_engine_ready;
+
+/* The engine's Java classes, made in port_run. */
+extern JObj *g_r6_cls_game;
+extern JObj *g_r6_cls_renderer;
+extern JObj *g_r6_cls_view;
+extern JObj *g_r6_cls_media;
+extern JObj *g_r6_cls_res;
+extern JObj *g_r6_cls_device;
+
+/* r6_gl.c */
+int r6_gl_init(void);
+const char *r6_gl_error(void);
+void r6_gl_swap(void);
+void r6_gl_set_interval(int interval);
+void r6_gl_size(int *w, int *h);
+int r6_gl_is_es2(void);
+
+/* r6_atc.c -- ATC texture blocks decoded to RGBA for glCompressedTexImage2D. */
+int r6_atc_format(unsigned int gl_format);
+void r6_atc_decode(unsigned int gl_format, int w, int h, const void *data, int len, void *out);
+
+/* r6_input.c */
+void r6_input_init(void);
+void r6_input_poll(void);
+void r6_input_shutdown(void);
+
+/* r6_audio.c -- the GLMediaPlayer the engine calls */
+void r6_audio_init(void);
+void r6_audio_frame(void);
+void r6_audio_shutdown(void);
+void r6_audio_set_data_dir(const char *dir);
+void r6_audio_register(int id, const char *name, int type);
+int r6_audio_play(int id, float vol, int type);
+void r6_audio_unload(int id);
+int r6_audio_is_loaded(int id);
+void r6_audio_stop_sound(int id);
+int r6_audio_is_playing(int id);
+void r6_audio_stop_all(void);
+void r6_audio_pause_all(void);
+void r6_audio_resume_all(void);
+void r6_audio_set_volume(int id, float v);
+float r6_audio_get_volume(int id);
+void r6_audio_set_master(float v);
+float r6_audio_master(void);
+void r6_audio_set_emitter_volume(int handle, int idx, float v);
+void r6_audio_set_emitter_pitch(int handle, int idx, float v);
+void r6_audio_stop_emitter(int handle, int idx);
+void r6_audio_pause_emitter(int handle, int idx);
+void r6_audio_resume_emitter(int handle, int idx);
+int r6_audio_is_emitter_playing(int handle, int idx);
+int r6_audio_get_emitter(int handle);
+void r6_audio_load_group(int id, int on);
+void r6_audio_swap_pool(int idx);
+void r6_audio_swap_all_pools(void);
+void r6_audio_set_swap_timer(int on);
+
+/* r6_jni.c -- the Java layer */
+void r6_jni_classes(void);
+
+/* Called by the JNI handlers when the game's Quit is chosen. */
+void r6_request_exit(void);
+
+#endif /* R6_H */

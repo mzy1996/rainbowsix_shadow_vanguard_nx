@@ -1,0 +1,338 @@
+/* r6_gl.c -- the GL context the game's Java side would have made, and the
+ * three things the engine expects from the Adreno 220 it was built for.
+ *
+ * librainbowsix.so links no EGL: on Android the activity's GameGLSurfaceView
+ * owned the context and the engine only ever made GL calls. The port makes an
+ * OpenGL ES 2 context on the default window (the engine's renderer is the
+ * shader path: it imports glCreateProgram / glUniform* and loads .glsl files
+ * from its data), before anything of the engine runs its first frame.
+ *
+ * Three differences from the phone are answered here, all through the
+ * runtime's port_gl_wrap():
+ *
+ *   1. The engine lays its 854x480 screen out with glViewport(0,0,854,480),
+ *      which on a 1280x720 window would draw into the bottom-left corner.
+ *      The viewport and scissor of the default framebuffer are scaled to the
+ *      window -- 854x480 and 1280x720 are both 16:9, so the picture fills it
+ *      without changing shape. Render targets (bound framebuffers) are left
+ *      exactly as the engine asked.
+ *   2. The engine asks glGetString(GL_EXTENSIONS) which texture compression
+ *      the device has and only asks for the ATC data set when "ATC" is in it.
+ *      The extension is added to the string and the blocks are decoded in
+ *      r6_atc.c.
+ *   3. glCompressedTexImage2D carries the ATC blocks; they are decoded to
+ *      RGBA and uploaded with glTexImage2D.
+ * MIT.
+ */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include <switch.h>
+
+#include "dcr_boost.h"
+#include "dcr_path.h"
+#include "gl_layer.h"
+#include "r6.h"
+#include "rt_window.h"
+#include "util.h"
+
+typedef int32_t EGLint;
+typedef uint32_t EGLBoolean;
+#define EGL_SUCCESS 0x3000
+#define EGL_ALPHA_SIZE 0x3021
+#define EGL_BLUE_SIZE 0x3022
+#define EGL_GREEN_SIZE 0x3023
+#define EGL_RED_SIZE 0x3024
+#define EGL_DEPTH_SIZE 0x3025
+#define EGL_STENCIL_SIZE 0x3026
+#define EGL_SURFACE_TYPE 0x3033
+#define EGL_NONE 0x3038
+#define EGL_RENDERABLE_TYPE 0x3040
+#define EGL_CONTEXT_CLIENT_VERSION 0x3098
+#define EGL_WINDOW_BIT 0x0004
+#define EGL_OPENGL_ES_BIT 0x0001
+#define EGL_OPENGL_ES2_BIT 0x0004
+
+void *b_eglGetDisplay(void *native);
+EGLBoolean b_eglInitialize(void *dpy, EGLint *major, EGLint *minor);
+EGLint b_eglGetError(void);
+EGLBoolean b_eglChooseConfig(void *dpy, const EGLint *attrs, void **configs, EGLint cap,
+                             EGLint *num);
+void *b_eglCreateWindowSurface(void *dpy, void *cfg, void *win, const EGLint *attrs);
+void *b_eglCreateContext(void *dpy, void *cfg, void *share, const EGLint *attrs);
+EGLBoolean b_eglMakeCurrent(void *dpy, void *draw, void *read, void *ctx);
+EGLBoolean b_eglSwapInterval(void *dpy, EGLint interval);
+EGLBoolean b_eglSwapBuffers(void *dpy, void *surface);
+
+/* GLES 2 constants the wrappers need. */
+#define GL_FRAMEBUFFER 0x8D40
+#define GL_EXTENSIONS 0x1F03
+#define GL_RGBA 0x1908
+#define GL_UNSIGNED_BYTE 0x1401
+#define GL_TEXTURE_2D 0x0DE1
+
+static void *s_dpy, *s_surf, *s_ctx;
+static int s_w, s_h;
+static int s_es2 = 1;
+static char s_err[128];
+
+const char *r6_gl_error(void) { return s_err[0] ? s_err : "unknown"; }
+int r6_gl_is_es2(void) { return s_es2; }
+
+void r6_gl_size(int *w, int *h) {
+  if (w)
+    *w = s_w;
+  if (h)
+    *h = s_h;
+}
+
+static void set_shader_cache_dir(void) {
+  static char dir[192];
+  snprintf(dir, sizeof dir, "%s/mesa_cache", dcr_game_root());
+  mkdir(dir, 0777);
+  setenv("MESA_GLSL_CACHE_DISABLE", "0", 1);
+  setenv("MESA_GLSL_CACHE_DIR", dir, 1);
+}
+
+static void probe(const char *when) {
+  typedef const unsigned char *(*get_str_fn)(unsigned);
+  get_str_fn get_str = (get_str_fn)dcr_gl_lookup("glGetString");
+  if (get_str) {
+    debugPrintf("[egl] %s: vendor %s | renderer %s | version %s\n", when,
+                (const char *)get_str(0x1F00), (const char *)get_str(0x1F01),
+                (const char *)get_str(0x1F02));
+  }
+}
+
+int r6_gl_init(void) {
+  set_shader_cache_dir();
+  probe("before a context");
+
+  s_dpy = b_eglGetDisplay(NULL);
+  if (!s_dpy || !b_eglInitialize(s_dpy, NULL, NULL)) {
+    snprintf(s_err, sizeof s_err, "no EGL display, error 0x%x", (unsigned)b_eglGetError());
+    debugPrintf("[egl] %s\n", s_err);
+    return -1;
+  }
+
+  /* The Adreno 220 the data was built for: RGBA8888 + D24S8; the depth-only
+   * fallback is there for drivers that refuse the stencil. */
+  static const EGLint cfg_es2[] = {
+      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+      EGL_RED_SIZE,        8,                  EGL_GREEN_SIZE,   8,
+      EGL_BLUE_SIZE,       8,                  EGL_ALPHA_SIZE,   8,
+      EGL_DEPTH_SIZE,      24,                 EGL_STENCIL_SIZE, 8,
+      EGL_NONE};
+  static const EGLint cfg_es2_d16[] = {
+      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+      EGL_RED_SIZE,        8,                  EGL_GREEN_SIZE,   8,
+      EGL_BLUE_SIZE,       8,                  EGL_DEPTH_SIZE,   16,
+      EGL_NONE};
+
+  void *cfg = NULL;
+  EGLint n = 0;
+  if (!(b_eglChooseConfig(s_dpy, cfg_es2, &cfg, 1, &n) && n >= 1) &&
+      !(b_eglChooseConfig(s_dpy, cfg_es2_d16, &cfg, 1, &n) && n >= 1)) {
+    snprintf(s_err, sizeof s_err, "no usable window config (last error 0x%x)",
+             (unsigned)b_eglGetError());
+    debugPrintf("[egl] %s\n", s_err);
+    return -1;
+  }
+
+  s_surf = b_eglCreateWindowSurface(s_dpy, cfg, nwindowGetDefault(), NULL);
+  if (!s_surf) {
+    snprintf(s_err, sizeof s_err, "no window surface, error 0x%x", (unsigned)b_eglGetError());
+    debugPrintf("[egl] %s\n", s_err);
+    return -1;
+  }
+
+  static const EGLint ctx2[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+  s_ctx = b_eglCreateContext(s_dpy, cfg, NULL, ctx2);
+  if (!s_ctx || !b_eglMakeCurrent(s_dpy, s_surf, s_surf, s_ctx)) {
+    snprintf(s_err, sizeof s_err, "no GLES 2 context, error 0x%x", (unsigned)b_eglGetError());
+    debugPrintf("[egl] %s\n", s_err);
+    return -1;
+  }
+  probe("with the context");
+
+  int w = 0, h = 0;
+  dcr_window_size(&w, &h);
+  s_w = w;
+  s_h = h;
+  debugPrintf("[egl] GLES 2 context, window %dx%d, engine %dx%d%s\n", w, h, g_r6_cfg.engine_w,
+              g_r6_cfg.engine_h, DCR_GL_MESA ? "" : " (null renderer: nothing is drawn)");
+  return 0;
+}
+
+void r6_gl_set_interval(int interval) {
+  if (s_dpy)
+    b_eglSwapInterval(s_dpy, interval);
+}
+
+void r6_gl_swap(void) {
+  static int first = 1;
+  if (first) {
+    first = 0;
+    dcr_boost_first_picture();
+  }
+  if (s_dpy && s_surf)
+    b_eglSwapBuffers(s_dpy, s_surf);
+  dcr_boost_launch_tick();
+}
+
+/* ------------------------------------------------------- GL interception
+ * The engine resolves every gl* import through dcr_gl_lookup, which asks
+ * port_gl_wrap for a wrapper. The real function pointers are fetched lazily
+ * (the import may be resolved before a context exists, and eglGetProcAddress
+ * may answer differently then). */
+static void (*real_teximage2d)(unsigned, int, int, int, int, int, unsigned, unsigned,
+                               const void *);
+static void (*real_compressed)(unsigned, int, unsigned, int, int, int, int, const void *);
+static void (*real_viewport)(int, int, int, int);
+static void (*real_scissor)(int, int, int, int);
+static void (*real_bind_fb)(unsigned, unsigned);
+static const unsigned char *(*real_get_string)(unsigned);
+
+static unsigned g_fbo; /* the framebuffer the engine last bound (0 = window) */
+
+static void *gl_get(const char *name) {
+  uintptr_t p = dcr_gl_lookup(name);
+  return (void *)p;
+}
+
+static void my_glViewport(int x, int y, int w, int h) {
+  if (!real_viewport)
+    real_viewport = (void (*)(int, int, int, int))gl_get("glViewport");
+  if (!real_viewport)
+    return;
+  /* Only a rectangle inside the engine's own screen is scaled: a pass that
+   * already asks for the window (or an odd larger rect) is left alone. */
+  if (g_fbo == 0 && s_w > 0 && s_h > 0 && g_r6_cfg.engine_w > 0 && g_r6_cfg.engine_h > 0 &&
+      w <= g_r6_cfg.engine_w && h <= g_r6_cfg.engine_h) {
+    const double sx = (double)s_w / (double)g_r6_cfg.engine_w;
+    const double sy = (double)s_h / (double)g_r6_cfg.engine_h;
+    x = (int)(x * sx + 0.5);
+    y = (int)(y * sy + 0.5);
+    w = (int)(w * sx + 0.5);
+    h = (int)(h * sy + 0.5);
+  }
+  real_viewport(x, y, w, h);
+}
+
+static void my_glScissor(int x, int y, int w, int h) {
+  if (!real_scissor)
+    real_scissor = (void (*)(int, int, int, int))gl_get("glScissor");
+  if (!real_scissor)
+    return;
+  if (g_fbo == 0 && s_w > 0 && s_h > 0 && g_r6_cfg.engine_w > 0 && g_r6_cfg.engine_h > 0 &&
+      w <= g_r6_cfg.engine_w && h <= g_r6_cfg.engine_h) {
+    const double sx = (double)s_w / (double)g_r6_cfg.engine_w;
+    const double sy = (double)s_h / (double)g_r6_cfg.engine_h;
+    x = (int)(x * sx + 0.5);
+    y = (int)(y * sy + 0.5);
+    w = (int)(w * sx + 0.5);
+    h = (int)(h * sy + 0.5);
+  }
+  real_scissor(x, y, w, h);
+}
+
+static void my_glBindFramebuffer(unsigned target, unsigned fb) {
+  if (!real_bind_fb)
+    real_bind_fb = (void (*)(unsigned, unsigned))gl_get("glBindFramebuffer");
+  if (!real_bind_fb)
+    real_bind_fb = (void (*)(unsigned, unsigned))gl_get("glBindFramebufferOES");
+  g_fbo = fb;
+  if (real_bind_fb)
+    real_bind_fb(target, fb);
+}
+
+static const unsigned char *my_glGetString(unsigned name) {
+  if (!real_get_string)
+    real_get_string = (const unsigned char *(*)(unsigned))gl_get("glGetString");
+  if (name != GL_EXTENSIONS) {
+    return real_get_string ? real_get_string(name) : (const unsigned char *)"";
+  }
+  static char ext[4096];
+  static int built;
+  if (!built) {
+    built = 1;
+    const char *base = real_get_string ? (const char *)real_get_string(GL_EXTENSIONS) : "";
+    if (!base)
+      base = "";
+    snprintf(ext, sizeof ext, "%s GL_AMD_compressed_ATC_texture GL_AMD_compressed_3DC_texture",
+             base);
+    debugPrintf("[gl] extensions: ATC advertised (%d chars, engine may pick the ATC data set)\n",
+                (int)strlen(ext));
+  }
+  return (const unsigned char *)ext;
+}
+
+/* ATC -> RGBA, then a plain upload. Mip levels are decoded one by one. */
+static void my_glCompressedTexImage2D(unsigned target, int level, unsigned ifmt, int w, int h,
+                                      int border, int image_size, const void *data) {
+  if (!real_teximage2d)
+    real_teximage2d =
+        (void (*)(unsigned, int, int, int, int, int, unsigned, unsigned, const void *))gl_get(
+            "glTexImage2D");
+  if (!real_compressed)
+    real_compressed =
+        (void (*)(unsigned, int, unsigned, int, int, int, int, const void *))gl_get(
+            "glCompressedTexImage2D");
+  const int kind = r6_atc_format(ifmt);
+  if (!kind || !data || w <= 0 || h <= 0 || !real_teximage2d) {
+    if (real_compressed)
+      real_compressed(target, level, ifmt, w, h, border, image_size, data);
+    return;
+  }
+  const size_t sz = (size_t)w * (size_t)h * 4u;
+  uint8_t *rgba = malloc(sz);
+  if (!rgba) {
+    if (real_compressed)
+      real_compressed(target, level, ifmt, w, h, border, image_size, data);
+    return;
+  }
+  memset(rgba, 0, sz); /* a short block stream leaves black, not heap */
+  r6_atc_decode(ifmt, w, h, data, image_size, rgba);
+  real_teximage2d(target, level, GL_RGBA, w, h, border, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+  free(rgba);
+  static int logged;
+  if (logged < 8) {
+    logged++;
+    debugPrintf("[gl] ATC %dx%d fmt 0x%x decoded to RGBA\n", w, h, ifmt);
+  }
+}
+
+uintptr_t port_gl_wrap(const char *name, uintptr_t real) {
+  if (!name)
+    return 0;
+  if (!strcmp(name, "glViewport"))
+    return (uintptr_t)&my_glViewport;
+  if (!strcmp(name, "glScissor"))
+    return (uintptr_t)&my_glScissor;
+  if (!strcmp(name, "glBindFramebuffer")) {
+    if (!real_bind_fb && real)
+      real_bind_fb = (void (*)(unsigned, unsigned))real;
+    return (uintptr_t)&my_glBindFramebuffer;
+  }
+  if (!strcmp(name, "glBindFramebufferOES")) {
+    /* OES has the same prototype and address space; the engine uses it for
+     * its render targets. Keep one tracker for both. */
+    if (!real_bind_fb && real)
+      real_bind_fb = (void (*)(unsigned, unsigned))real;
+    return (uintptr_t)&my_glBindFramebuffer;
+  }
+  if (!strcmp(name, "glGetString")) {
+    if (!real_get_string && real)
+      real_get_string = (const unsigned char *(*)(unsigned))real;
+    return (uintptr_t)&my_glGetString;
+  }
+  if (!strcmp(name, "glCompressedTexImage2D")) {
+    if (!real_compressed && real)
+      real_compressed = (void (*)(unsigned, int, unsigned, int, int, int, int, const void *))real;
+    return (uintptr_t)&my_glCompressedTexImage2D;
+  }
+  return 0;
+}
