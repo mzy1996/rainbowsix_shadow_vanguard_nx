@@ -184,11 +184,12 @@ static int clamp_i(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v
 static void stick_move(float sx, float sy) {
   Drag *d = &s_move;
   const float dz = g_r6_cfg.deadzone;
-  /* This engine's move stick reads the touch's screen-space delta with y
-   * growing DOWNWARDS: a touch that goes up on screen is read as a pull
-   * backwards (the HUD's own knob then points down when the stick is pushed
-   * forward). Flipping the axis here makes the knob and the character follow
-   * the physical stick; [controls] invert_move_y turns it off. */
+  /* The engine walks forward when the touch sits BELOW the stick's base, and
+   * the pad reports "pushed away" as a negative y, so the plain
+   * ty = base - sy * r already lands below the base for a forward push.
+   * [controls] invert_move_y exists to flip it on a pad that reports the
+   * axis the other way round; it is off by default. */
+  const float raw_sy = sy;
   if (g_r6_cfg.invert_move_y)
     sy = -sy;
   const float mag = sqrtf(sx * sx + sy * sy);
@@ -212,7 +213,7 @@ static void stick_move(float sx, float sy) {
   {
     static unsigned n;
     if ((n++ % 30) == 0)
-      debugPrintf("[stick] axes %.2f,%.2f -> move %d,%d (base %d,%d)\n", (double)sx, (double)sy, tx,
+      debugPrintf("[stick] axes %.2f,%.2f (raw %.2f) -> move %d,%d (base %d,%d)\n", (double)sx, (double)sy, (double)raw_sy, tx,
                   ty, g_r6_cfg.stick_x, g_r6_cfg.stick_y);
   }
   if (!d->active) {

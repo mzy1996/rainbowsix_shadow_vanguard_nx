@@ -19,7 +19,7 @@ R6Config g_r6_cfg = {
     .log_jni = 0,
     .swap_interval = 1,
     .look_sensitivity = 1.0f,
-    .invert_move_y = 1,
+    .invert_move_y = 0,
     .invert_y = 0,
     .deadzone = 0.18f,
     /* The HUD, read off the game's own 854x480 layout. */
@@ -81,25 +81,26 @@ static const CfgOpt k_opts[] = {
     {"controls", "look_sensitivity", "1.00",
      "Camera speed for the right stick (0.25 to 4.00).", CFG_FLOAT, NULL,
      &g_r6_cfg.look_sensitivity, 0.25f, 4.0f, 0, 0},
-    {"controls", "invert_move_y", "true",
-     "Flip the movement stick's up/down. This engine reads the touch's screen\n"
-     "# delta with y downwards, so this is on: pushing the stick away from you\n"
-     "# walks forward. Turn it off if walking is inverted.",
+    {"controls", "invert_move_y", "false",
+     "Flip the movement stick's up/down. Off is right for the standard pad:\n"
+     "# pushing the stick away already lands the touch below the stick's base,\n"
+     "# which is what this engine reads as walking forward. Set true if your\n"
+     "# stick walks backwards.",
      CFG_BOOL, NULL, &g_r6_cfg.invert_move_y, 0, 0, 0, 0},
     {"controls", "invert_y", "false", "Invert the right stick's up/down axis.",
      CFG_BOOL, NULL, &g_r6_cfg.invert_y, 0, 0, 0, 0},
     {"controls", "deadzone", "0.18", "Stick dead zone, 0.00 to 0.50.",
      CFG_FLOAT, NULL, &g_r6_cfg.deadzone, 0.0f, 0.5f, 0, 0},
 
-    {"controls", "stick_x", "159", "Movement stick centre, x.", CFG_INT, NULL,
+    {"controls", "stick_x", "122", "Movement stick centre, x.", CFG_INT, NULL,
      &g_r6_cfg.stick_x, 0, 854, 0, 0},
-    {"controls", "stick_y", "427", "Movement stick centre, y.", CFG_INT, NULL,
+    {"controls", "stick_y", "376", "Movement stick centre, y.", CFG_INT, NULL,
      &g_r6_cfg.stick_y, 0, 480, 0, 0},
     {"controls", "stick_r", "35",
      "How far a full deflection moves the touch from the base. The HUD's stick\n"
-     "# disc is about 52 px across and the engine keeps the deflection inside\n"
-     "# it, so this stays well within the disc: 35 is about two thirds of the\n"
-     "# full throw, past any dead zone and short of the rim.",
+     "# disc is about 70 px across and the engine keeps the deflection inside\n"
+     "# it, so this stays well within: 35 is past any dead zone, short of the\n"
+     "# rim.",
      CFG_INT, "25,35,45,52", &g_r6_cfg.stick_r, 0, 0, 0, 0},
     {"controls", "camera_x", "427", "Camera drag centre, x.", CFG_INT, NULL,
      &g_r6_cfg.camera_x, 0, 854, 0, 0},
@@ -110,21 +111,21 @@ static const CfgOpt k_opts[] = {
 
     {"controls", "fire_x", "700", "ZR: fire, x.", CFG_INT, NULL, &g_r6_cfg.fire_x, 0, 854, 0, 0},
     {"controls", "fire_y", "300", "ZR: fire, y.", CFG_INT, NULL, &g_r6_cfg.fire_y, 0, 480, 0, 0},
-    {"controls", "aim_x", "832", "ZL: aim / scope, x.", CFG_INT, NULL, &g_r6_cfg.aim_x, 0, 854, 0, 0},
-    {"controls", "aim_y", "460", "ZL: aim / scope, y.", CFG_INT, NULL, &g_r6_cfg.aim_y, 0, 480, 0, 0},
-    {"controls", "sprint_x", "540", "B: sprint, x.", CFG_INT, NULL, &g_r6_cfg.sprint_x, 0, 854, 0, 0},
-    {"controls", "sprint_y", "460", "B: sprint, y.", CFG_INT, NULL, &g_r6_cfg.sprint_y, 0, 480, 0, 0},
-    {"controls", "crouch_x", "23", "A: crouch, x.", CFG_INT, NULL, &g_r6_cfg.crouch_x, 0, 854, 0, 0},
-    {"controls", "crouch_y", "452", "A: crouch, y.", CFG_INT, NULL, &g_r6_cfg.crouch_y, 0, 480, 0, 0},
-    {"controls", "weapon_x", "800",
+    {"controls", "aim_x", "828", "ZL: aim / scope, x.", CFG_INT, NULL, &g_r6_cfg.aim_x, 0, 854, 0, 0},
+    {"controls", "aim_y", "461", "ZL: aim / scope, y.", CFG_INT, NULL, &g_r6_cfg.aim_y, 0, 480, 0, 0},
+    {"controls", "sprint_x", "532", "B: sprint, x.", CFG_INT, NULL, &g_r6_cfg.sprint_x, 0, 854, 0, 0},
+    {"controls", "sprint_y", "461", "B: sprint, y.", CFG_INT, NULL, &g_r6_cfg.sprint_y, 0, 480, 0, 0},
+    {"controls", "crouch_x", "24", "A: crouch, x.", CFG_INT, NULL, &g_r6_cfg.crouch_x, 0, 854, 0, 0},
+    {"controls", "crouch_y", "448", "A: crouch, y.", CFG_INT, NULL, &g_r6_cfg.crouch_y, 0, 480, 0, 0},
+    {"controls", "weapon_x", "798",
      "Y: reload (a tap) and D-pad left/right: change weapon (a swipe), x.",
      CFG_INT, NULL, &g_r6_cfg.weapon_x, 0, 854, 0, 0},
-    {"controls", "weapon_y", "30", "The weapon icon, y.", CFG_INT, NULL,
+    {"controls", "weapon_y", "21", "The weapon icon, y.", CFG_INT, NULL,
      &g_r6_cfg.weapon_y, 0, 480, 0, 0},
-    {"controls", "grenade_x", "770",
+    {"controls", "grenade_x", "774",
      "R: throw (a tap) and D-pad up/down: choose (a swipe), x.", CFG_INT, NULL,
      &g_r6_cfg.grenade_x, 0, 854, 0, 0},
-    {"controls", "grenade_y", "115", "The grenade icon, y.", CFG_INT, NULL,
+    {"controls", "grenade_y", "117", "The grenade icon, y.", CFG_INT, NULL,
      &g_r6_cfg.grenade_y, 0, 480, 0, 0},
 
     CFG_ROW_BOOST(CFG_HELP_BOOST, NULL),
@@ -153,7 +154,7 @@ static const CfgMigrate k_migrate[] = {
     {"controls", "weapon_y", "30", "21", 3},
     {"controls", "grenade_x", "770", "774", 3},
     {"controls", "grenade_y", "115", "117", 3},
-    {"controls", "invert_move_y", "false", "true", 4},
+    {"controls", "invert_move_y", "true", "false", 5},
 };
 
 static const CfgTable k_table = {
@@ -161,7 +162,7 @@ static const CfgTable k_table = {
     .nopts = CFG_COUNT(k_opts),
     .migrate = k_migrate,
     .nmigrate = CFG_COUNT(k_migrate),
-    .version = 4,
+    .version = 5,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the
@@ -205,7 +206,7 @@ static void apply(void) {
               g_r6_cfg.camera_y, g_r6_cfg.camera_r, g_r6_cfg.fire_x, g_r6_cfg.fire_y,
               g_r6_cfg.aim_x, g_r6_cfg.aim_y);
   debugPrintf("[cfg] move_y: invert %d (forward pushes the touch %s), look invert %d\n",
-              g_r6_cfg.invert_move_y, g_r6_cfg.invert_move_y ? "down" : "up", g_r6_cfg.invert_y);
+              g_r6_cfg.invert_move_y, g_r6_cfg.invert_move_y ? "up" : "down", g_r6_cfg.invert_y);
   debugPrintf("[cfg] hud: sprint %d,%d  crouch %d,%d  weapon %d,%d  grenade %d,%d\n",
               g_r6_cfg.sprint_x, g_r6_cfg.sprint_y, g_r6_cfg.crouch_x, g_r6_cfg.crouch_y,
               g_r6_cfg.weapon_x, g_r6_cfg.weapon_y, g_r6_cfg.grenade_x, g_r6_cfg.grenade_y);
