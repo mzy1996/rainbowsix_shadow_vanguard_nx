@@ -23,6 +23,7 @@ typedef struct R6Config {
   int touch_probe; /* log panel taps instead of sending them */
   int letterbox;   /* keep 3:2 proportions with side bars instead of filling */
   int fire_entry;  /* 0: Game_nativeTouch*, 1: Game_nativeTouchPad* for fire */
+  int input_log;   /* trace every touch and every button mapping */
   int crouch_cycle; /* walk crouch candidates, logging each */
   int invert_y;
   float deadzone;

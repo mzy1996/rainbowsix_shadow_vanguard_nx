@@ -123,6 +123,7 @@ static void touch_end_pad(Touch *t, int mode);
 static void touch_begin(Touch *t, int x, int y) { touch_begin_pad(t, x, y, 0); }
 
 static fn_touch g_entry_pressed, g_entry_moved, g_entry_released;
+static int g_log; /* [debug] input_log: trace every touch the port sends */
 extern Touch s_fire; /* the hold in the button section below */
 
 static void touch_begin_pad(Touch *t, int x, int y, int mode) {
@@ -137,9 +138,10 @@ static void touch_begin_pad(Touch *t, int x, int y, int mode) {
   t->x = x;
   t->y = y;
   static unsigned seen;
-  if (seen < 24) {
+  if (g_log || seen < 24) {
     seen++;
-    debugPrintf("[input] pointer %d down at %d,%d\n", id, x, y);
+    debugPrintf("[touch] down id %d at %d,%d mode %d%s\n", id, x, y, mode,
+                t == &s_fire ? " (fire)" : "");
   }
   if (t == &s_fire && g_entry_pressed)
     g_entry_pressed(g_jni_env, g_r6_cls_game, x, y, id);
@@ -150,6 +152,11 @@ static void touch_begin_pad(Touch *t, int x, int y, int mode) {
 static void touch_move(Touch *t, int x, int y) {
   if (!t->live || !f_moved || (x == t->x && y == t->y))
     return;
+  if (g_log) {
+    static unsigned mv;
+    if ((mv++ & 7) == 0)
+      debugPrintf("[touch] move id %d to %d,%d\n", t->id, x, y);
+  }
   set_screen_mode(0);
   t->x = x;
   t->y = y;
@@ -165,6 +172,9 @@ static void touch_end_pad(Touch *t, int mode) {
   if (!t->live)
     return;
   set_screen_mode(mode);
+  if (g_log)
+    debugPrintf("[touch] up   id %d at %d,%d mode %d%s\n", t->id, t->x, t->y, mode,
+                t == &s_fire ? " (fire)" : "");
   if (t == &s_fire && g_entry_released)
     g_entry_released(g_jni_env, g_r6_cls_game, t->x, t->y, t->id);
   else if (f_released)
@@ -417,6 +427,7 @@ void r6_input_init(void) {
   f_pressed = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPressed");
   f_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchMoved");
   f_released = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchReleased");
+  g_log = g_r6_cfg.input_log;
   f_pad_pressed = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadPressed");
   f_pad_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadMoved");
   f_pad_released = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadReleased");
@@ -480,14 +491,27 @@ void r6_input_poll(void) {
    * engine sees one finger on that button, and it scopes). */
   const int fire = !!(buttons & HidNpadButton_ZR);
   const int aim = !!(buttons & HidNpadButton_ZL) && !fire;
+  if (g_log || fire)
+    debugPrintf("[act] ZR fire=%d point %d,%d entry %s\n", fire, g_r6_cfg.fire_x,
+                g_r6_cfg.fire_y, g_r6_cfg.fire_entry == 1 ? "touchPad" : "touch");
   fire_held(fire);
+  if (g_log || aim)
+    debugPrintf("[act] ZL aim=%d point %d,%d\n", aim, g_r6_cfg.aim_x, g_r6_cfg.aim_y);
   hold(&s_aim, g_r6_cfg.aim_x, g_r6_cfg.aim_y, aim);
   /* the bottom button is a working mapping -- leave it alone */
-  hold(&s_sprint, g_r6_cfg.sprint_x, g_r6_cfg.sprint_y, !!(buttons & HidNpadButton_B));
+  {
+    const int sp = !!(buttons & HidNpadButton_B);
+    if (g_log || sp)
+      debugPrintf("[act] B sprint=%d point %d,%d\n", sp, g_r6_cfg.sprint_x, g_r6_cfg.sprint_y);
+    hold(&s_sprint, g_r6_cfg.sprint_x, g_r6_cfg.sprint_y, sp);
+  }
   /* Crouch. The layout file's crouch record and the icon on screen disagree
    * by enough that both have missed, so [controls] crouch_cycle walks a list
    * of candidates: each press of A uses the next one and logs which, so the
    * one that actually crouches can be read off debug.log. */
+  if (g_log && (pressed & HidNpadButton_A))
+    debugPrintf("[act] A crouch point %d,%d%s\n", ht, vt,
+                g_r6_cfg.crouch_cycle ? " (cycling)" : "");
   if (g_r6_cfg.crouch_cycle) {
     /* The first entry is the one that crouched in testing: the layout file's
      * positions are the control's top-left anchor, and the button's own centre

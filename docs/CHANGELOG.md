@@ -2,6 +2,16 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **960x640 is reverted.** Running the engine at 960 made it lay the menu and
+  the briefing screens out for a stage the data does not hold -- they came out
+  offset and squashed -- so ngine_width/height are back to 854x480, the size
+  this build's layouts are authored for, and every control goes back to the
+  matching coordinates (config version 13).
+* **[debug] input_log** traces what the port actually sends: a [touch] line
+  for every press, move and release with the pointer id, the point and the
+  touchpad mode, and an [act] line for every Switch button with the point it
+  presses. On by default in this build.
+
 * **Why 960x640 did not take effect at first:** the migration converted the
   [controls] coordinates but not [display] engine_width/engine_height, so
   config.ini still said 854x480 and 
