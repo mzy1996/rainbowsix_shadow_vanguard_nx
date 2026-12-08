@@ -309,28 +309,9 @@ static void hold(Touch *t, int x, int y, int want) {
     touch_end(t);
 }
 
-static void fire_held(int want) {
-  if (!want) {
-    s_fire_ticks = 0;
-    touch_end(&s_fire);
-    return;
-  }
-  if (s_fire.live) {
-    /* lift once the shot has had time to register */
-    if (++s_fire_ticks >= 3) {
-      touch_end(&s_fire);
-      s_fire_ticks = 100; /* hold off until the repeat interval is due */
-    }
-    return;
-  }
-  if (s_fire_ticks >= 100) {
-    if (++s_fire_ticks < 108)
-      return;
-    s_fire_ticks = 0;
-  }
-  touch_begin(&s_fire, g_r6_cfg.fire_x, g_r6_cfg.fire_y);
-  s_fire_ticks = 1;
-}
+/* The bullet button reacts to a tap but does not shoot, so it wants a hold:
+ * press while ZR is down, lift on release. */
+static void fire_held(int want) { hold(&s_fire, g_r6_cfg.fire_x, g_r6_cfg.fire_y, want); }
 
 static void release_all(void) {
   touch_end(&s_move.t);
@@ -455,9 +436,10 @@ void r6_input_poll(void) {
    * by enough that both have missed, so [controls] crouch_cycle walks a list
    * of candidates: each press of A uses the next one and logs which, so the
    * one that actually crouches can be read off debug.log. */
-  if (g_r6_cfg.crouch_cycle) {
+  {
     static const struct { short x, y; } cand[] = {
-        {24, 448}, {43, 437}, {24, 430}, {36, 455}, {543, 480}, {125, 353},
+        {25, 448},  {43, 437},  {25, 430},  {25, 466},  {60, 448},  {60, 430},
+        {60, 466},  {90, 455},  {132, 475}, {16, 450},  {150, 450}, {43, 470},
     };
     static unsigned pick;
     if (pressed & HidNpadButton_A) {
@@ -473,9 +455,9 @@ void r6_input_poll(void) {
   {
     const int want = !!(buttons & HidNpadButton_A);
     if (want && !s_crouch.live)
-      touch_begin_pad(&s_crouch, ht, vt, 1);
+      touch_begin(&s_crouch, ht, vt);
     else if (!want && s_crouch.live)
-      touch_end_pad(&s_crouch, 1);
+      touch_end(&s_crouch);
   }
   if (pressed & HidNpadButton_Y)
     tap(g_r6_cfg.weapon_x, g_r6_cfg.weapon_y);
