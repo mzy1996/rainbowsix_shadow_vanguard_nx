@@ -20,6 +20,7 @@ typedef struct R6Config {
    * 854x480). Every button is a touch at the HUD control it stands for. */
   float look_sensitivity;
   int invert_move_y;
+  int touch_probe; /* log panel taps instead of sending them */
   int invert_y;
   float deadzone;
   int stick_x, stick_y, stick_r;    /* the movement stick */

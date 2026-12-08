@@ -2,6 +2,23 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Touch pointer ids are allocated like Android's.** Each action had a fixed
+  id (fire 10, aim 11, sprint 12 ...) and the engine keys its touch slots off
+  that id, while a real MotionEvent numbers fingers from 0. Those touches were
+  ignored, and the ones that landed were read against another control. Ids now
+  come from the lowest free slot and are released on lift.
+* **Fire and aim are two different buttons**, and both were being pressed on
+  one point: the bullet-marked button on the right is fire (engine 729,375),
+  the ring of arrows around a dot at the bottom right is aim (828,461). Fire
+  had been aimed because the aim hold swallowed the tap.
+* **Crouch** moved to the HUD layout file's own crouch record, converted from
+  its 480x320 space to this screen: engine 43,437.
+* **`[debug] touch_probe`** for calibration: with it on, a touch is logged as
+  `[probe] touch at engine X,Y` and sent nowhere, so a control's real pixel can
+  be read off debug.log instead of guessed.
+* The bottom button (B) is untouched: it works.
+## 1.0.1 — 2026-12-08
+
 * **Touch pointer ids are allocated like Android's.** The port gave each
   action a fixed id (fire 10, aim 11, sprint 12 ...). The engine keys its
   touch slots off the pointer id and a real MotionEvent numbers fingers from

@@ -196,6 +196,7 @@ static int clamp_i(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v
 static void stick_move(float sx, float sy) {
   Drag *d = &s_move;
   const float dz = g_r6_cfg.deadzone;
+
   const float off = dz * 0.7f;
   const float mag = sqrtf(sx * sx + sy * sy);
   /* The engine walks forward when the touch sits below the stick's base and
@@ -325,6 +326,7 @@ static void release_all(void) {
 
 /* --------------------------------------------------------------- panel */
 static Touch s_panel;
+static int s_probe_down;
 
 static void panel_poll(void) {
   static HidTouchScreenState st;
@@ -339,6 +341,18 @@ static void panel_poll(void) {
   if (n > 0 && st.count > 0) {
     const int x = clamp_i((int)(st.touches[0].x * sx), 0, ENG_W - 1);
     const int y = clamp_i((int)(st.touches[0].y * sy), 0, ENG_H - 1);
+    if (g_r6_cfg.touch_probe) {
+      /* Calibration: say where the touch lands in the engine's own pixels and
+       * send nothing, so a control can be measured without the game reacting.
+       * A press is logged once; the [probe] line is what fire_x/fire_y (and
+       * the rest) are filled from. */
+      if (!s_probe_down) {
+        s_probe_down = 1;
+        debugPrintf("[probe] touch at engine %d,%d (window %d,%d, scale %.3f,%.3f)\n", x, y,
+                    (int)st.touches[0].x, (int)st.touches[0].y, sx, sy);
+      }
+      return;
+    }
     if (!s_panel.live) {
       touch_begin(&s_panel, x, y);
       s_panel.x = x;
@@ -349,6 +363,8 @@ static void panel_poll(void) {
   } else if (s_panel.live) {
     touch_end(&s_panel);
   }
+  if (n <= 0 || st.count <= 0)
+    s_probe_down = 0;
 }
 
 /* ------------------------------------------------------------------ api */
@@ -400,8 +416,14 @@ void r6_input_poll(void) {
   stick_move(sticks[0], sticks[1]);
   stick_look(sticks[2], sticks[3]);
 
-  fire_held(!!(buttons & HidNpadButton_ZR));
-  hold(&s_aim, g_r6_cfg.aim_x, g_r6_cfg.aim_y, !!(buttons & HidNpadButton_ZL));
+  /* One button does both on this HUD: a tap fires, a hold aims. Fire wins
+   * when both are down, otherwise ZL's hold would swallow ZR's tap (the
+   * engine sees one finger on that button, and it scopes). */
+  const int fire = !!(buttons & HidNpadButton_ZR);
+  const int aim = !!(buttons & HidNpadButton_ZL) && !fire;
+  fire_held(fire);
+  hold(&s_aim, g_r6_cfg.aim_x, g_r6_cfg.aim_y, aim);
+  /* the bottom button is a working mapping -- leave it alone */
   hold(&s_sprint, g_r6_cfg.sprint_x, g_r6_cfg.sprint_y, !!(buttons & HidNpadButton_B));
   /* crouch is a hold on the phone's HUD: a four-frame tap was too short for
    * the engine to see it as a press */
