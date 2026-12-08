@@ -24,7 +24,11 @@
  * (/data/data/<pkg>/files, /data/app/<pkg>-1/base.apk) is built around it. */
 #define PORT_PACKAGE "com.gameloft.android.ANMP.GloftR6HP"
 
-/* The engine library, as the APK's lib/armeabi-v7a entry is named. */
+/* The engine library, as the APK's lib/armeabi-v7a entry is named. Both known
+ * distributions of this build carry the same engine: the Xperia Play release
+ * and the "HD Free" one differ by 24 bytes of licence data in 6 places, with
+ * an identical string table (106876 entries) and the same package and version
+ * code, so either APK is a valid base. */
 #define R6_LIB        "librainbowsix.so"
 #define R6_LIB_SIZE   6466208UL
 #define R6_VERSION    "1.1.6"

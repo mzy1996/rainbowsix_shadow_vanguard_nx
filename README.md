@@ -37,7 +37,7 @@ Version **1.0.0**, played through on hardware.
 | Audio (the engine's `AudioTrack` stream + `GLMediaPlayer` sounds) | working |
 | Saves | the engine writes its own into the game folder |
 
-Known limits: the port targets the **Xperia Play 1.1.6** APK only (other
+Known limits: the port targets the **1.1.6** engine (both the Xperia Play and the "HD Free" distribution carry it, and they are 24 bytes apart). Other
 builds have a different engine binary), and it is a single-player offline port
 — the market, GLLive and IGP integrations answer as "not available", as they
 would on a decommissioned phone.
@@ -49,7 +49,7 @@ would on a decommissioned phone.
    that `sdmc:/switch/rainbowsix_shadow_vanguard_nx/` holds the NRO (and
    `LOGO.mjpeg`, if the zip has one).
 2. Copy **your own** game files in, next to the NRO:
-   - the APK of the Xperia Play build (any file name — it only has to contain
+   - the game APK: the Xperia Play build or the "HD Free" one, either works because both carry the same engine (any file name — it only has to contain
      `lib/armeabi-v7a/librainbowsix.so`, 6466208 bytes);
    - the game data, keeping the phone's own folder name:
      `gameloft/games/GloftR6HP/` (about 754 MB).

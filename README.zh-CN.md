@@ -34,7 +34,7 @@ Gameloft《汤姆·克兰西之彩虹六号：暗影先锋》**索尼爱立信 X
 | 音频（引擎的 `AudioTrack` 流 + `GLMediaPlayer` 音效） | 正常 |
 | 存档 | 引擎自己写在游戏目录里 |
 
-已知限制：只支持 **Xperia Play 1.1.6** 这个 APK（其它版本的引擎二进制不同）；这是
+已知限制：只支持 **1.1.6** 引擎（Xperia Play 版与 "HD Free" 版都带这个引擎，两者只差 24 字节）；其它版本引擎不同。这是
 单机离线移植——商店、GLLive、IGP 这些服务一律回答"不可用"，和一台早已停服的手机上
 的表现一致。
 
@@ -44,7 +44,7 @@ Gameloft《汤姆·克兰西之彩虹六号：暗影先锋》**索尼爱立信 X
    解压到 SD 卡根目录，使 `sdmc:/switch/rainbowsix_shadow_vanguard_nx/` 下有 NRO
    （以及压缩包里的 `LOGO.mjpeg`）。
 2. 把**你自己的**游戏文件放到 NRO 旁边：
-   - Xperia Play 版的 APK（文件名随意，只要内含
+   - 游戏 APK：Xperia Play 版或 "HD Free" 版都行（两者引擎本体只差 24 字节），文件名随意，只要内含
      `lib/armeabi-v7a/librainbowsix.so`，6466208 字节）；
    - 游戏数据，保持手机上的目录名：`gameloft/games/GloftR6HP/`（约 754 MB）。
 3. 从 Homebrew Menu 启动 `rainbowsix_shadow_vanguard_nx.nro`。首次启动会把它自己

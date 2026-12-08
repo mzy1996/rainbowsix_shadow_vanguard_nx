@@ -202,3 +202,29 @@ buttons and touchpad press/move/release for the sticks (centres in
    it knows (`GetManufacturer` = Sony Ericsson, `GetModel` = R800i) and writes
    under `<root>/data/`; if the check refuses, its message will be in the log
    before the first frame.
+
+
+## Layouts and the resolution the engine believes it has
+
+glViewport(0,0,854,480) on the first frame is the engine's own idea of its
+screen, and nothing in the APK changes it. data/Res.array carries two menu
+layouts and the engine picks between them by that width:
+
+| resource key | file | SWF stage | screen it is for |
+|---|---|---|---|
+| hud_854_swf | data/android/menu/hud_854.swf | 569x320 | 854x480, scaled x1.5 |
+| hud960_swf | data/android/menu/HUD960.swf | 480x320 | 960x640, scaled x2.0 |
+| mainmenu_854_swf | data/android/menu/mainmenu_854.swf | 569x320 | as above |
+| mainmenu960_swf | data/android/menu/mainmenu960.swf | 480x320 | as above |
+
+data/menus/flash/ holds two more alternates (533x320 and 540x320) that the
+table does not name. The in-game HUD is not a SWF: HUD1.array is authored in
+**480x320** and the engine stretches it to the screen on each axis separately,
+so on 854x480 it is scaled by 1.779 in x and 1.500 in y -- which is why every
+HUD circle looks slightly wide, on the phone as well.
+
+	ools/check_layouts.py reports which of those files a data set has, with the
+stage size read out of each SWF; 	ools/check_data.py walks the whole resource
+table (6929 entries) and resolves each path as a loose file or as an entry in
+2d.zip / 3d.zip / 3d_tga.zip / 	exts.zip / udio.zip, which is the
+check worth running after a base APK is swapped.

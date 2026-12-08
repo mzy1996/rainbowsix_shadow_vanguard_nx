@@ -11,11 +11,13 @@ Gameloft《彩虹六号：暗影先锋》Xperia Play 版（1.1.6）的非官方 
 1. WHAT YOU NEED / 需要准备
 --------------------------------------------------------------------------------
 
-* The game's APK, the Xperia Play 1.1.6 build: it must contain
+* The game's APK: the Xperia Play 1.1.6 build or the "HD Free" one -- both
+  carry the same engine (24 bytes apart). It must contain
   lib/armeabi-v7a/librainbowsix.so, 6466208 bytes. Copy it to
   sdmc:/switch/rainbowsix_shadow_vanguard_nx/ (any file name).
-  游戏 APK（Xperia Play 1.1.6 版），其中必须有 lib/armeabi-v7a/librainbowsix.so
-  （6466208 字节），放到 sdmc:/switch/rainbowsix_shadow_vanguard_nx/，文件名随意。
+  游戏 APK：Xperia Play 1.1.6 版或 "HD Free" 版都行（同一个引擎，只差 24 字节），
+  其中必须有 lib/armeabi-v7a/librainbowsix.so（6466208 字节），放到
+  sdmc:/switch/rainbowsix_shadow_vanguard_nx/，文件名随意。
 
 * The game's data, keeping the phone's own folder name, so that
     sdmc:/switch/rainbowsix_shadow_vanguard_nx/gameloft/games/GloftR6HP/
