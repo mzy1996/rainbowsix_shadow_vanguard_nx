@@ -309,9 +309,28 @@ static void hold(Touch *t, int x, int y, int want) {
     touch_end(t);
 }
 
-/* The bullet button reacts to a tap but does not shoot, so it wants a hold:
- * press while ZR is down, lift on release. */
-static void fire_held(int want) { hold(&s_fire, g_r6_cfg.fire_x, g_r6_cfg.fire_y, want); }
+/* The bullet button reacts to a tap but does not shoot. A plain press leaves
+ * the engine's own button handler waiting for motion, so the press is followed
+ * by a one-pixel move: a tap then gets its click, a hold keeps firing, and one
+ * pixel cannot drag the view. */
+static int s_fire_nudged;
+
+static void fire_held(int want) {
+  if (!want) {
+    s_fire_nudged = 0;
+    touch_end(&s_fire);
+    return;
+  }
+  if (!s_fire.live) {
+    touch_begin(&s_fire, g_r6_cfg.fire_x, g_r6_cfg.fire_y);
+    s_fire_nudged = 0;
+    return;
+  }
+  if (!s_fire_nudged) {
+    s_fire_nudged = 1;
+    touch_move(&s_fire, g_r6_cfg.fire_x + 1, g_r6_cfg.fire_y);
+  }
+}
 
 static void release_all(void) {
   touch_end(&s_move.t);
@@ -325,7 +344,6 @@ static void release_all(void) {
       touch_end(&s_tw[i].t);
       s_tw[i].kind = 0;
     }
-  s_fire_ticks = 0;
   for (int i = 0; i < MAX_POINTERS; i++)
     s_id_used[i] = 0;
 }
@@ -437,9 +455,13 @@ void r6_input_poll(void) {
    * of candidates: each press of A uses the next one and logs which, so the
    * one that actually crouches can be read off debug.log. */
   {
+    /* The first entry is the one that crouched in testing: the layout file's
+     * positions are the control's top-left anchor, and the button's own centre
+     * is that anchor plus half its size -- 25,448 plus about 35,18. The rest
+     * are fallbacks so a single press still has a way to find it. */
     static const struct { short x, y; } cand[] = {
-        {25, 448},  {43, 437},  {25, 430},  {25, 466},  {60, 448},  {60, 430},
-        {60, 466},  {90, 455},  {132, 475}, {16, 450},  {150, 450}, {43, 470},
+        {60, 466},  {25, 448},  {43, 437},  {25, 430},  {25, 466},  {60, 448},
+        {60, 430},  {90, 455},  {132, 475}, {16, 450},  {150, 450}, {43, 470},
     };
     static unsigned pick;
     if (pressed & HidNpadButton_A) {
