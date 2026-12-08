@@ -38,3 +38,8 @@ capture-*.bmp
 LOGO.mjpeg
 logo.mjpeg
 intro.mjpeg
+
+# Screenshots and captures
+*.jpg
+*.png
+*.bmp

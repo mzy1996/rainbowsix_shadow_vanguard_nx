@@ -12,7 +12,7 @@ cd "$HERE"
 ./build.sh
 ./launcher/build.sh
 
-VERSION=${VERSION:-1.0.0}
+VERSION=${VERSION:-1.0.1}
 mkdir -p dist
 ZIP="dist/rainbowsix_shadow_vanguard_nx_sd_v$VERSION.zip"
 rm -f "$ZIP"

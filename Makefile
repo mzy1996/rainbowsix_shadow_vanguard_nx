@@ -8,7 +8,7 @@
 #---------------------------------------------------------------------------------
 TARGET               := rainbowsix_shadow_vanguard_nx
 PORT_NPDM_PROGRAM_ID := 0x0100000000006E36
-PORT_NPDM_VERSION    := 1.0.0
+PORT_NPDM_VERSION    := 1.0.1
 # The engine's own stack use on the phone was a few MB; the render thread
 # carries path and loader buffers, so give the main thread room.
 PORT_NPDM_MAIN_STACK := 0xA00000

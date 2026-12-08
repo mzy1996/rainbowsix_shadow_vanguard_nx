@@ -29,8 +29,8 @@ R6Config g_r6_cfg = {
     .camera_x = 427,
     .camera_y = 240,
     .camera_r = 150,
-    .fire_x = 700,
-    .fire_y = 300,
+    .fire_x = 828,
+    .fire_y = 461,
     .aim_x = 828,
     .aim_y = 461,
     .sprint_x = 532,
@@ -109,8 +109,11 @@ static const CfgOpt k_opts[] = {
     {"controls", "camera_r", "150", "How far the camera drag may travel before it wraps.",
      CFG_INT, "80,120,150,200", &g_r6_cfg.camera_r, 0, 0, 0, 0},
 
-    {"controls", "fire_x", "700", "ZR: fire, x.", CFG_INT, NULL, &g_r6_cfg.fire_x, 0, 854, 0, 0},
-    {"controls", "fire_y", "300", "ZR: fire, y.", CFG_INT, NULL, &g_r6_cfg.fire_y, 0, 480, 0, 0},
+    {"controls", "fire_x", "828",
+     "ZR: fire. The big control at the bottom right -- the same one ZL holds\n"
+     "# to aim: tapping it shoots, holding it scopes, as on the phone.",
+     CFG_INT, NULL, &g_r6_cfg.fire_x, 0, 854, 0, 0},
+    {"controls", "fire_y", "461", "ZR: fire, y.", CFG_INT, NULL, &g_r6_cfg.fire_y, 0, 480, 0, 0},
     {"controls", "aim_x", "828", "ZL: aim / scope, x.", CFG_INT, NULL, &g_r6_cfg.aim_x, 0, 854, 0, 0},
     {"controls", "aim_y", "461", "ZL: aim / scope, y.", CFG_INT, NULL, &g_r6_cfg.aim_y, 0, 480, 0, 0},
     {"controls", "sprint_x", "532", "B: sprint, x.", CFG_INT, NULL, &g_r6_cfg.sprint_x, 0, 854, 0, 0},
@@ -155,6 +158,10 @@ static const CfgMigrate k_migrate[] = {
     {"controls", "grenade_x", "770", "774", 3},
     {"controls", "grenade_y", "115", "117", 3},
     {"controls", "invert_move_y", "true", "false", 5},
+    {"controls", "fire_x", "700", "828", 8},
+    {"controls", "fire_x", "410", "828", 8},
+    {"controls", "fire_y", "300", "461", 8},
+    {"controls", "fire_y", "250", "461", 8},
     {"controls", "stick_r", "35", "48", 6},
     {"controls", "stick_r", "34", "48", 6},
 };
@@ -164,7 +171,7 @@ static const CfgTable k_table = {
     .nopts = CFG_COUNT(k_opts),
     .migrate = k_migrate,
     .nmigrate = CFG_COUNT(k_migrate),
-    .version = 6,
+    .version = 8,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the

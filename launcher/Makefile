@@ -1,6 +1,6 @@
 APP_TITLE    := Rainbow Six Shadow Vanguard
 APP_AUTHOR   := Gameloft, rainbowsix_shadow_vanguard_nx contributors
-APP_VERSION  := 1.0.0
+APP_VERSION  := 1.0.1
 TARGET       := rainbowsix_shadow_vanguard_nx
 PORT_PAYLOAD := rainbowsix_shadow_vanguard_nx
 

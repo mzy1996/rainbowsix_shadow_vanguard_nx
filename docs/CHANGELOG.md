@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.1 — 2026-12-08
+
+* **Touch pointer ids are allocated like Android's.** The port gave each
+  action a fixed id (fire 10, aim 11, sprint 12 ...). The engine keys its
+  touch slots off the pointer id and a real MotionEvent numbers fingers from
+  0, so those touches were ignored -- and the ones that did land were read
+  against another control (pressing B nudged the movement stick instead of
+  sprinting). Ids now come from the lowest free slot and are given back on
+  lift, so a held button and a moving stick get 0 and 1 exactly as two fingers
+  would.
+* **Fire.** The big control at the bottom right is the fire button -- the same
+  one that scopes when held -- and the port had been tapping an empty part of
+  the play area. Fire is a tap on that control now, repeated while ZR is held;
+  ZL holds it to aim. The crosshair is only the view.
+* **Crouch.** A four-frame tap was too short for the engine to see as a press;
+  A holds the bottom-left control now.
+* The other bottom buttons (sprint, scope) are unchanged.
+
 ## 1.0.0 — 2026-12-07
 
 First release. The port runs the Xperia Play build end to end on hardware:
