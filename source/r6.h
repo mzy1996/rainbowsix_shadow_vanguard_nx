@@ -21,6 +21,7 @@ typedef struct R6Config {
   float look_sensitivity;
   int invert_move_y;
   int touch_probe; /* log panel taps instead of sending them */
+  int crouch_cycle; /* walk crouch candidates, logging each */
   int invert_y;
   float deadzone;
   int stick_x, stick_y, stick_r;    /* the movement stick */

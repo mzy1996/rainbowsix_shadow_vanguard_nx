@@ -21,6 +21,7 @@ R6Config g_r6_cfg = {
     .look_sensitivity = 1.0f,
     .invert_move_y = 0,
     .touch_probe = 0,
+    .crouch_cycle = 0,
     .invert_y = 0,
     .deadzone = 0.18f,
     /* The HUD, read off the game's own 854x480 layout. */
@@ -94,6 +95,14 @@ static const CfgOpt k_opts[] = {
      "# control you want to locate, read debug.log, put the numbers into\n"
      "# [controls], then turn it off again.",
      CFG_BOOL, NULL, &g_r6_cfg.touch_probe, 0, 0, 0, 0},
+    {"controls", "crouch_cycle", "false",
+     "Calibration for crouch. The bottom-left corner is close to the movement\n"
+     "# stick's own grab area, so both the icon's centre and the layout file's\n"
+     "# position have missed. With this on, each press of A tries the next\n"
+     "# candidate and debug.log says which -- press A until the character\n"
+     "# crouches, note the [crouch] candidate line, and put those numbers into\n"
+     "# crouch_x / crouch_y.",
+     CFG_BOOL, NULL, &g_r6_cfg.crouch_cycle, 0, 0, 0, 0},
     {"controls", "invert_y", "false", "Invert the right stick's up/down axis.",
      CFG_BOOL, NULL, &g_r6_cfg.invert_y, 0, 0, 0, 0},
     {"controls", "deadzone", "0.18", "Stick dead zone, 0.00 to 0.50.",

@@ -395,6 +395,7 @@ static void read_slot(int which, int slot, u64 *buttons, float sticks[4]) {
 }
 
 void r6_input_poll(void) {
+  int ht = g_r6_cfg.crouch_x, vt = g_r6_cfg.crouch_y;
   /* A gesture running when the game lost the focus would leave a touch down;
    * the pause menu is exactly that case. */
   static int was_focused = 1;
@@ -425,9 +426,26 @@ void r6_input_poll(void) {
   hold(&s_aim, g_r6_cfg.aim_x, g_r6_cfg.aim_y, aim);
   /* the bottom button is a working mapping -- leave it alone */
   hold(&s_sprint, g_r6_cfg.sprint_x, g_r6_cfg.sprint_y, !!(buttons & HidNpadButton_B));
-  /* crouch is a hold on the phone's HUD: a four-frame tap was too short for
-   * the engine to see it as a press */
-  hold(&s_crouch, g_r6_cfg.crouch_x, g_r6_cfg.crouch_y, !!(buttons & HidNpadButton_A));
+  /* Crouch. The layout file's crouch record and the icon on screen disagree
+   * by enough that both have missed, so [controls] crouch_cycle walks a list
+   * of candidates: each press of A uses the next one and logs which, so the
+   * one that actually crouches can be read off debug.log. */
+  if (g_r6_cfg.crouch_cycle) {
+    static const struct { short x, y; } cand[] = {
+        {24, 448}, {43, 437}, {24, 430}, {36, 455}, {543, 480}, {125, 353},
+    };
+    static unsigned pick;
+    if (pressed & HidNpadButton_A) {
+      const int n = (int)(sizeof(cand) / sizeof(cand[0]));
+      debugPrintf("[crouch] candidate %u at %d,%d\n", pick, cand[pick % n].x,
+                  cand[pick % n].y);
+      pick++;
+    }
+    const int n = (int)(sizeof(cand) / sizeof(cand[0]));
+    ht = cand[(pick ? pick - 1 : 0) % n].x;
+    vt = cand[(pick ? pick - 1 : 0) % n].y;
+  }
+  hold(&s_crouch, ht, vt, !!(buttons & HidNpadButton_A));
   if (pressed & HidNpadButton_Y)
     tap(g_r6_cfg.weapon_x, g_r6_cfg.weapon_y);
   if (pressed & HidNpadButton_R)
