@@ -64,17 +64,34 @@ typedef struct {
 
 static int s_id_used[MAX_POINTERS];
 
-static void set_screen_mode(void) {
-  static int done;
-  if (done)
+/* The engine has two ways of taking a touch. With nativeIsTouchPad(0) it is a
+ * plain screen press; with (1) it goes through the HUD, which hit-tests its
+ * controls first and only then lets the movement stick claim the touch. The
+ * bottom-left crouch button needs the second: at (25,448) it sits inside the
+ * region the stick grabs, so a plain press drags the stick there instead of
+ * pressing the button. The menu path needs the first, so the mode is per
+ * event rather than global. */
+static int s_pad_mode = -2;
+
+static void set_pad(int mode) {
+  if (!f_pad_set)
     return;
-  done = 1;
-  if (f_pad_set)
-    f_pad_set(g_jni_env, g_r6_cls_game, 0);
-  if (f_lpad_set)
-    f_lpad_set(g_jni_env, g_r6_cls_game, -1);
-  if (f_rpad_set)
-    f_rpad_set(g_jni_env, g_r6_cls_game, -1);
+  if (s_pad_mode == mode)
+    return;
+  s_pad_mode = mode;
+  f_pad_set(g_jni_env, g_r6_cls_game, mode);
+}
+
+static void set_screen_mode(int mode) {
+  static int done;
+  if (!done) {
+    done = 1;
+    if (f_lpad_set)
+      f_lpad_set(g_jni_env, g_r6_cls_game, -1);
+    if (f_rpad_set)
+      f_rpad_set(g_jni_env, g_r6_cls_game, -1);
+  }
+  set_pad(mode);
 }
 
 static int id_alloc(void) {
@@ -91,13 +108,18 @@ static void id_free(int id) {
     s_id_used[id] = 0;
 }
 
-static void touch_begin(Touch *t, int x, int y) {
+static void touch_begin_pad(Touch *t, int x, int y, int mode);
+static void touch_end_pad(Touch *t, int mode);
+
+static void touch_begin(Touch *t, int x, int y) { touch_begin_pad(t, x, y, 0); }
+
+static void touch_begin_pad(Touch *t, int x, int y, int mode) {
   if (!f_pressed || t->live)
     return;
   const int id = id_alloc();
   if (id < 0)
     return;
-  set_screen_mode();
+  set_screen_mode(mode);
   t->live = 1;
   t->id = id;
   t->x = x;
@@ -113,15 +135,18 @@ static void touch_begin(Touch *t, int x, int y) {
 static void touch_move(Touch *t, int x, int y) {
   if (!t->live || !f_moved || (x == t->x && y == t->y))
     return;
-  set_screen_mode();
+  set_screen_mode(0);
   t->x = x;
   t->y = y;
   f_moved(g_jni_env, g_r6_cls_game, x, y, t->id);
 }
 
-static void touch_end(Touch *t) {
+static void touch_end(Touch *t) { touch_end_pad(t, 0); }
+
+static void touch_end_pad(Touch *t, int mode) {
   if (!t->live)
     return;
+  set_screen_mode(mode);
   if (f_released)
     f_released(g_jni_env, g_r6_cls_game, t->x, t->y, t->id);
   id_free(t->id);
@@ -375,7 +400,7 @@ void r6_input_init(void) {
   f_pad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsTouchPad");
   f_lpad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsLeftTouchPad");
   f_rpad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsRightTouchPad");
-  set_screen_mode();
+  set_screen_mode(0);
 
   const Result rc = rt_pad_setup(1, 1);
   s_pad_ready = R_SUCCEEDED(rc);
@@ -445,7 +470,13 @@ void r6_input_poll(void) {
     ht = cand[(pick ? pick - 1 : 0) % n].x;
     vt = cand[(pick ? pick - 1 : 0) % n].y;
   }
-  hold(&s_crouch, ht, vt, !!(buttons & HidNpadButton_A));
+  {
+    const int want = !!(buttons & HidNpadButton_A);
+    if (want && !s_crouch.live)
+      touch_begin_pad(&s_crouch, ht, vt, 1);
+    else if (!want && s_crouch.live)
+      touch_end_pad(&s_crouch, 1);
+  }
   if (pressed & HidNpadButton_Y)
     tap(g_r6_cfg.weapon_x, g_r6_cfg.weapon_y);
   if (pressed & HidNpadButton_R)
