@@ -2,6 +2,18 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Why 960x640 did not take effect at first:** the migration converted the
+  [controls] coordinates but not [display] engine_width/engine_height, so
+  config.ini still said 854x480 and 
+ativeResize kept handing the engine the
+  old size. Both are migrated now (config version 12) and every control was
+  re-measured off a screenshot: stick (150,504), fire (820,500), aim (932,615),
+  sprint (598,615), crouch (67,621), weapon (896,29), grenade (869,157).
+* **Fire: [controls] fire_entry picks the native.** The bullet button reacts to
+  a screen press but never shoots, so the press can now be sent through
+  Game_nativeTouchPad* instead of Game_nativeTouch*; the start-up log says
+  which one is in use.
+
 * **The engine runs at 960x640 now**, and the GPU scales that to the 1280x720
   window. GameRenderer.nativeResize is what the Java layer used to tell the
   engine its surface size; the port calls it with ngine_width/height from

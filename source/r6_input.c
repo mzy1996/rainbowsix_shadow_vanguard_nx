@@ -49,6 +49,12 @@ typedef void (*fn_touch)(void *env, void *thiz, int x, int y, int id);
 typedef void (*fn_key)(void *env, void *thiz, int keycode);
 
 static fn_touch f_pressed, f_moved, f_released;
+/* The engine also has a touchpad entry: the Xperia Play had a touchpad under
+ * the screen and these are what its HUD takes. A control that reacts to a
+ * screen press but never acts (fire) may want them instead, so both are
+ * resolved and [controls] fire_entry picks. */
+static fn_touch f_pad_pressed, f_pad_moved, f_pad_released;
+static fn_touch f_act_pressed, f_act_moved, f_act_released;
 static fn_key f_pad_set, f_lpad_set, f_rpad_set;
 
 static PadState s_pads[2];
@@ -116,6 +122,9 @@ static void touch_end_pad(Touch *t, int mode);
 
 static void touch_begin(Touch *t, int x, int y) { touch_begin_pad(t, x, y, 0); }
 
+static fn_touch g_entry_pressed, g_entry_moved, g_entry_released;
+extern Touch s_fire; /* the hold in the button section below */
+
 static void touch_begin_pad(Touch *t, int x, int y, int mode) {
   if (!f_pressed || t->live)
     return;
@@ -132,7 +141,10 @@ static void touch_begin_pad(Touch *t, int x, int y, int mode) {
     seen++;
     debugPrintf("[input] pointer %d down at %d,%d\n", id, x, y);
   }
-  f_pressed(g_jni_env, g_r6_cls_game, x, y, id);
+  if (t == &s_fire && g_entry_pressed)
+    g_entry_pressed(g_jni_env, g_r6_cls_game, x, y, id);
+  else
+    f_pressed(g_jni_env, g_r6_cls_game, x, y, id);
 }
 
 static void touch_move(Touch *t, int x, int y) {
@@ -141,7 +153,10 @@ static void touch_move(Touch *t, int x, int y) {
   set_screen_mode(0);
   t->x = x;
   t->y = y;
-  f_moved(g_jni_env, g_r6_cls_game, x, y, t->id);
+  if (t == &s_fire && g_entry_moved)
+    g_entry_moved(g_jni_env, g_r6_cls_game, x, y, t->id);
+  else
+    f_moved(g_jni_env, g_r6_cls_game, x, y, t->id);
 }
 
 static void touch_end(Touch *t) { touch_end_pad(t, 0); }
@@ -150,7 +165,9 @@ static void touch_end_pad(Touch *t, int mode) {
   if (!t->live)
     return;
   set_screen_mode(mode);
-  if (f_released)
+  if (t == &s_fire && g_entry_released)
+    g_entry_released(g_jni_env, g_r6_cls_game, t->x, t->y, t->id);
+  else if (f_released)
     f_released(g_jni_env, g_r6_cls_game, t->x, t->y, t->id);
   id_free(t->id);
   t->live = 0;
@@ -302,7 +319,8 @@ static void stick_look(float sx, float sy) {
  * at 410,250), the same place the camera drag starts, so a tap is the shot
  * and the drag is the look. ZR therefore taps, roughly eight times a second
  * while it is held, which is what an automatic weapon needs. */
-static Touch s_fire, s_aim, s_sprint, s_crouch;
+Touch s_fire;
+static Touch s_aim, s_sprint, s_crouch;
 static int s_fire_ticks;
 
 static void hold(Touch *t, int x, int y, int want) {
@@ -399,6 +417,19 @@ void r6_input_init(void) {
   f_pressed = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPressed");
   f_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchMoved");
   f_released = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchReleased");
+  f_pad_pressed = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadPressed");
+  f_pad_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadMoved");
+  f_pad_released = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadReleased");
+  g_entry_pressed = f_pressed;
+  g_entry_moved = f_moved;
+  g_entry_released = f_released;
+  if (g_r6_cfg.fire_entry == 1 && f_pad_pressed) {
+    g_entry_pressed = f_pad_pressed;
+    g_entry_moved = f_pad_moved;
+    g_entry_released = f_pad_released;
+  }
+  debugPrintf("[input] fire entry: %s\n",
+              g_r6_cfg.fire_entry == 1 && f_pad_pressed ? "nativeTouchPad*" : "nativeTouch*");
   f_pad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsTouchPad");
   f_lpad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsLeftTouchPad");
   f_rpad_set = (fn_key)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeIsRightTouchPad");
