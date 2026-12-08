@@ -2,6 +2,16 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **The engine runs at 960x640 now**, and the GPU scales that to the 1280x720
+  window. GameRenderer.nativeResize is what the Java layer used to tell the
+  engine its surface size; the port calls it with ngine_width/height from
+  config, so setting 960x640 makes the engine adopt the 960-wide layout family
+  -- the 480x320 design scaled by exactly 2.0 on both axes, instead of the
+  854-wide family's 1.779 x 1.500 stretch. Every HUD control keeps its
+  proportions, and the touch coordinates follow the same conversion.
+  [display] letterbox fills the window by default; true keeps the 3:2
+  proportions with bars instead, at the cost of the picture not filling.
+
 * **Touch pointer ids are allocated like Android's.** Each action had a fixed
   id (fire 10, aim 11, sprint 12 ...) and the engine keys its touch slots off
   that id, while a real MotionEvent numbers fingers from 0. Those touches were

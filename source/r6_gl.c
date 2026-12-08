@@ -236,10 +236,21 @@ static void my_glViewport(int x, int y, int w, int h) {
    * already asks for the window (or an odd larger rect) is left alone. */
   if (g_fbo == 0 && s_w > 0 && s_h > 0 && g_r6_cfg.engine_w > 0 && g_r6_cfg.engine_h > 0 &&
       w <= g_r6_cfg.engine_w && h <= g_r6_cfg.engine_h) {
-    const double sx = (double)s_w / (double)g_r6_cfg.engine_w;
-    const double sy = (double)s_h / (double)g_r6_cfg.engine_h;
-    x = (int)(x * sx + 0.5);
-    y = (int)(y * sy + 0.5);
+    /* The engine renders 960x640 (3:2) into a 1280x720 (16:9) window. Filling
+     * it means scaling each axis by its own ratio, which the GPU does for free
+     * but stretches the picture horizontally by 1.185; letterboxing keeps the
+     * proportions and leaves bars at the sides. */
+    double sx = (double)s_w / (double)g_r6_cfg.engine_w;
+    double sy = (double)s_h / (double)g_r6_cfg.engine_h;
+    int ox = 0, oy = 0;
+    if (g_r6_cfg.letterbox) {
+      const double sc = sx < sy ? sx : sy;
+      sx = sy = sc;
+      ox = (int)(((double)s_w - (double)g_r6_cfg.engine_w * sc) * 0.5 + 0.5);
+      oy = (int)(((double)s_h - (double)g_r6_cfg.engine_h * sc) * 0.5 + 0.5);
+    }
+    x = ox + (int)(x * sx + 0.5);
+    y = oy + (int)(y * sy + 0.5);
     w = (int)(w * sx + 0.5);
     h = (int)(h * sy + 0.5);
   }
@@ -264,10 +275,21 @@ static void my_glScissor(int x, int y, int w, int h) {
     return;
   if (g_fbo == 0 && s_w > 0 && s_h > 0 && g_r6_cfg.engine_w > 0 && g_r6_cfg.engine_h > 0 &&
       w <= g_r6_cfg.engine_w && h <= g_r6_cfg.engine_h) {
-    const double sx = (double)s_w / (double)g_r6_cfg.engine_w;
-    const double sy = (double)s_h / (double)g_r6_cfg.engine_h;
-    x = (int)(x * sx + 0.5);
-    y = (int)(y * sy + 0.5);
+    /* The engine renders 960x640 (3:2) into a 1280x720 (16:9) window. Filling
+     * it means scaling each axis by its own ratio, which the GPU does for free
+     * but stretches the picture horizontally by 1.185; letterboxing keeps the
+     * proportions and leaves bars at the sides. */
+    double sx = (double)s_w / (double)g_r6_cfg.engine_w;
+    double sy = (double)s_h / (double)g_r6_cfg.engine_h;
+    int ox = 0, oy = 0;
+    if (g_r6_cfg.letterbox) {
+      const double sc = sx < sy ? sx : sy;
+      sx = sy = sc;
+      ox = (int)(((double)s_w - (double)g_r6_cfg.engine_w * sc) * 0.5 + 0.5);
+      oy = (int)(((double)s_h - (double)g_r6_cfg.engine_h * sc) * 0.5 + 0.5);
+    }
+    x = ox + (int)(x * sx + 0.5);
+    y = oy + (int)(y * sy + 0.5);
     w = (int)(w * sx + 0.5);
     h = (int)(h * sy + 0.5);
   }

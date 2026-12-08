@@ -38,8 +38,11 @@
 #include "rt_pad.h"
 #include "util.h"
 
-#define ENG_W 854
-#define ENG_H 480
+/* The engines own screen, from config: the HUD is laid out in the games
+ * 480x320 design space and scaled to this, so every touch coordinate is in
+ * these pixels, not the windows. */
+#define ENG_W g_r6_cfg.engine_w
+#define ENG_H g_r6_cfg.engine_h
 #define MAX_POINTERS 8
 
 typedef void (*fn_touch)(void *env, void *thiz, int x, int y, int id);
@@ -318,11 +321,11 @@ static int s_fire_nudged;
 static void fire_held(int want) {
   if (!want) {
     s_fire_nudged = 0;
-    touch_end(&s_fire);
+    touch_end_pad(&s_fire, 1);
     return;
   }
   if (!s_fire.live) {
-    touch_begin(&s_fire, g_r6_cfg.fire_x, g_r6_cfg.fire_y);
+    touch_begin_pad(&s_fire, g_r6_cfg.fire_x, g_r6_cfg.fire_y, 1);
     s_fire_nudged = 0;
     return;
   }
@@ -454,7 +457,7 @@ void r6_input_poll(void) {
    * by enough that both have missed, so [controls] crouch_cycle walks a list
    * of candidates: each press of A uses the next one and logs which, so the
    * one that actually crouches can be read off debug.log. */
-  {
+  if (g_r6_cfg.crouch_cycle) {
     /* The first entry is the one that crouched in testing: the layout file's
      * positions are the control's top-left anchor, and the button's own centre
      * is that anchor plus half its size -- 25,448 plus about 35,18. The rest
