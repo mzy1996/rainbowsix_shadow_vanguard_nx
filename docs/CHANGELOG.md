@@ -2,6 +2,16 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Everything of runtime v2.0.0 except the NRO output is wired up**
+  ([docs/RUNTIME.md](RUNTIME.md)): SaltyNX gets the port's FPS and resolution
+  for Status Monitor, the log reaches the SD card every five seconds during
+  play, the C++ exception table is the runtime's new `dcr32.ld`, and
+  `PORT_GL=dkgl` is available for when dkgl32 is published. `[debug]
+  force_emulator` exposes v2's `dcr_set_emulator()` so an emulator-only bug can
+  be reproduced on hardware. `./build.sh nro` is the one thing that does not
+  work yet: devkitPro's `elf2nro` accepts AArch64 only, and switch-tools
+  1.13.1 is the newest available.
+
 * **android32 runtime updated to v2.0.0.** The vendored 
 untime/ is that
   tag now. Nothing in the port had to change for the ExeFS build to keep

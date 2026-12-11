@@ -272,6 +272,12 @@ int port_load(const char *apk) {
 }
 
 void port_run(void) {
+  /* v2 test aid: run the emulator-only paths on hardware, so what an emulator
+   * does (no service pause, different timing) can be reproduced here. */
+  if (g_r6_cfg.force_emulator) {
+    dcr_set_emulator();
+    debugPrintf("[r6] emulator paths forced by [debug] force_emulator\n");
+  }
   jni_init();
   g_jni_log = g_r6_cfg.log_jni;
 

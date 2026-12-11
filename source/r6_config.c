@@ -25,6 +25,7 @@ R6Config g_r6_cfg = {
     .fire_entry = 0,
     .input_log = 1,
     .fire_cycle = 1,
+    .force_emulator = 0,
     .crouch_cycle = 1,
     .invert_y = 0,
     .deadzone = 0.18f,
@@ -105,6 +106,12 @@ static const CfgOpt k_opts[] = {
      "# [act] carries each Switch button with the point it presses. This is what\n"
      "# to read when a control does the wrong thing.",
      CFG_BOOL, NULL, &g_r6_cfg.input_log, 0, 0, 0, 0},
+    {"debug", "force_emulator", "false",
+     "Take the runtime's emulator-only paths on real hardware. They skip the\n"
+     "# service pause and the timing an emulator cannot provide, so this is how\n"
+     "# to reproduce an emulator's behaviour on the console (android32 v2's\n"
+     "# dcr_set_emulator).",
+     CFG_BOOL, NULL, &g_r6_cfg.force_emulator, 0, 0, 0, 0},
     {"debug", "touch_probe", "false",
      "Calibration. With this on, a touch on the screen is logged as\n"
      "# \"[probe] touch at engine X,Y\" and not sent to the game -- tap the\n"

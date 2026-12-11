@@ -131,7 +131,7 @@ runtime's pyelftools-based scripts).
 | `launcher/` | the 64-bit NRO that installs and starts the 32-bit program |
 | `runtime/` | the android32/dcr32 runtime this port is built on, vendored at **v2.0.0** |
 | `tools/` | build, packaging, checking, and the analysis aids (a DEX reader, an ELF string dump, the HUD measurement) |
-| `docs/` | what was read out of the APK and the engine, and the port's status |
+| `docs/` | what was read out of the APK and the engine, the port's status, and [what of the runtime v2 is wired up](docs/RUNTIME.md) |
 
 The engine is told its screen is the Xperia Play's 854x480 and the port scales
 `glViewport`/`glScissor` on the window by 1.5 to fill 1280x720 (both 16:9). Its

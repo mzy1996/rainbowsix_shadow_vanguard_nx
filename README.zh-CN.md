@@ -117,7 +117,7 @@ NSO/NPDM 有问题时构建直接失败，而不是等到机器上。
 | `launcher/` | 64 位 NRO，负责安装并启动 32 位程序 |
 | `runtime/` | 本移植所基于的 android32/dcr32 运行时，vendored 于 **v2.0.0** |
 | `tools/` | 构建、打包、校验，以及分析用的小工具（DEX 反汇编、ELF 字符串、HUD 测量） |
-| `docs/` | 从 APK 和引擎里读出来的东西，以及移植状态 |
+| `docs/` | 从 APK 和引擎里读出来的东西、移植状态，以及[运行库 v2 的实装情况](docs/RUNTIME.md) |
 
 引擎被告知屏幕是 Xperia Play 的 854×480，移植层把窗口帧缓冲上的
 `glViewport`/`glScissor` 放大 1.5 倍填满 1280×720（两者都是 16:9）。数据是 ATC
