@@ -190,18 +190,6 @@ void *b_fopen(const char *path, const char *mode) {
   }
   char buf[DCR_PATH_MAX];
   const char *real = dcr_translate_path(path, buf, sizeof buf);
-  /* What the engine opens, and whether it opened: the one diagnostic that says
-   * where a boot stopped when nothing else is logged. */
-  {
-    static unsigned n;
-    if (n < 40) {
-      n++;
-      FILE *probe = fopen(real, "rb");
-      debugPrintf("[io] fopen %s %s -> %s\n", path, mode, probe ? "ok" : "MISSING");
-      if (probe)
-        fclose(probe);
-    }
-  }
   if (mode[0] == 'r' && !strchr(mode, '+') && dcr_apkcache_is_apk(real)) {
     FILE *a = apk_fopen();
     if (a) {

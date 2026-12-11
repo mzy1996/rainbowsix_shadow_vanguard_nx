@@ -104,7 +104,7 @@ Other settings: `[display] resolution`, `engine_width/height`, `fps`,
 
 ## Building
 
-Requires devkitPro with devkitARM and devkitA64, MSYS2, `libnx32` at
+Built against **android32 v2.0.0**. Requires devkitPro with devkitARM and devkitA64, MSYS2, `libnx32` at
 `$(DEVKITPRO)/libnx32`, and 32-bit Mesa in `portlibs32/` (the sibling ports'
 `deps/` and `portlibs32/` provide both).
 
@@ -129,7 +129,7 @@ runtime's pyelftools-based scripts).
 |---|---|
 | `source/` | the port: boot sequence, JNI answers, GL, audio, input, config |
 | `launcher/` | the 64-bit NRO that installs and starts the 32-bit program |
-| `runtime/` | the android32/dcr32 runtime this port is built on (vendored) |
+| `runtime/` | the android32/dcr32 runtime this port is built on, vendored at **v2.0.0** |
 | `tools/` | build, packaging, checking, and the analysis aids (a DEX reader, an ELF string dump, the HUD measurement) |
 | `docs/` | what was read out of the APK and the engine, and the port's status |
 

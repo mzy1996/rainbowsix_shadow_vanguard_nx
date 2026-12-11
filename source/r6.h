@@ -24,6 +24,7 @@ typedef struct R6Config {
   int letterbox;   /* keep 3:2 proportions with side bars instead of filling */
   int fire_entry;  /* 0: Game_nativeTouch*, 1: Game_nativeTouchPad* for fire */
   int input_log;   /* trace every touch and every button mapping */
+  int fire_cycle;  /* walk a grid of fire positions, logging each */
   int crouch_cycle; /* walk crouch candidates, logging each */
   int invert_y;
   float deadzone;

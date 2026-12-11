@@ -24,7 +24,8 @@ R6Config g_r6_cfg = {
     .letterbox = 0,
     .fire_entry = 0,
     .input_log = 1,
-    .crouch_cycle = 0,
+    .fire_cycle = 1,
+    .crouch_cycle = 1,
     .invert_y = 0,
     .deadzone = 0.18f,
     /* The HUD, read off the game's own 854x480 layout. */
@@ -110,7 +111,18 @@ static const CfgOpt k_opts[] = {
      "# control you want to locate, read debug.log, put the numbers into\n"
      "# [controls], then turn it off again.",
      CFG_BOOL, NULL, &g_r6_cfg.touch_probe, 0, 0, 0, 0},
-    {"controls", "crouch_cycle", "false",
+    {"controls", "fire_entry", "0",
+     "Which native the fire button goes through: 0 is Game_nativeTouch*, 1 is\n"
+     "# Game_nativeTouchPad*. Try 1 if ZR does nothing.",
+     CFG_INT, "0,1", &g_r6_cfg.fire_entry, 0, 1, 0, 0},
+    {"controls", "fire_cycle", "true",
+     "Calibration for fire. The button exists -- sa_fire_button.graphml is its\n"
+     "# state machine -- but its detect zone has not been found, so with this on\n"
+     "# each press of ZR tries the next point of a grid over the right side and\n"
+     "# debug.log says which: press ZR until a shot goes off, note the [sweep]\n"
+     "# line, and put those numbers into fire_x / fire_y.",
+     CFG_BOOL, NULL, &g_r6_cfg.fire_cycle, 0, 0, 0, 0},
+    {"controls", "crouch_cycle", "true",
      "Calibration for crouch. The bottom-left corner is close to the movement\n"
      "# stick's own grab area, so both the icon's centre and the layout file's\n"
      "# position have missed. With this on, each press of A tries the next\n"

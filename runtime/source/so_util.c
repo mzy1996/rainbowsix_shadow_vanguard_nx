@@ -185,11 +185,6 @@ int so_load(so_module *mod, const char *filename, void *base, size_t max_size) {
     }
   }
   mod->load_size = ALIGN_MEM(mod->load_size, 0x1000);
-  /* 16 KB of executable slack after the last segment: the ports use it for
-   * trampolines that stand in for instructions the host CPU no longer has
-   * (the 1.0.0 engine's ARM `SWP`). It is part of the code mapping, so what is
-   * written there is executable and within branch range of every segment. */
-  mod->load_size += 0x4000;
   if (mod->load_size > max_size) {
     res = -3;
     goto err_free_so;
@@ -287,18 +282,11 @@ static int apply_rel(so_module *mod, Elf32_Rel *rels, int n, int resolve,
     const int type = ELF32_R_TYPE(rels[j].r_info);
     const int symidx = ELF32_R_SYM(rels[j].r_info);
     Elf32_Sym *sym = &mod->syms[symidx];
-    const int watch = (rels[j].r_offset == 0x62ed38u); /* the singleton slot */
 
     /* Two passes over the same table: so_relocate applies everything local;
      * so_resolve touches ONLY undefined imports. Re-applying a RELATIVE or a
      * defined-symbol fixup in the second pass would add the load bias twice. */
-    if (resolve && (type == R_ARM_RELATIVE || symidx == 0 || sym->st_shndx != SHN_UNDEF))
-      continue;
-    /* The first pass may already have turned this slot into an address inside
-     * the image (the in-image heuristic below). Re-resolving it as an import
-     * would replace that with a function's address, which is what the engine
-     * then wrote through. */
-    if (resolve && *ptr >= (uint32_t)bias && *ptr < (uint32_t)(bias + mod->load_size))
+    if (resolve && (type == R_ARM_RELATIVE || sym->st_shndx != SHN_UNDEF))
       continue;
 
     switch (type) {
@@ -308,24 +296,13 @@ static int apply_rel(so_module *mod, Elf32_Rel *rels, int n, int resolve,
       break;
 
     case R_ARM_ABS32:
-      /* Symbol index 0 is STN_UNDEF: the slot carries a link-time address with
-       * no symbol attached, which is a relative relocation in everything but
-       * name. Without this the slot keeps its link-time value and the code that
-       * reads it computes a wild address (the SD build's animation tables were
-       * exactly that). */
-      if (symidx == 0) {
-        *ptr += bias;
-      } else if (sym->st_shndx != SHN_UNDEF) {
+      if (sym->st_shndx != SHN_UNDEF) {
         *ptr = bias + sym->st_value + *ptr;   /* S + A */
       } else if (resolve) {
         const char *name = mod->dynstrtab + sym->st_name;
         uintptr_t s = (uintptr_t)so_resolve_symbol(mod, funcs, num_funcs, name);
         if (s) {
-          /* GOT/PLT slots hold no addend: the slot's previous value is a
-           * link-time address from another library, not an offset. Adding it
-           * produced pointers hundreds of megabytes off (the SD build's static
-           * singletons were exactly that); only S belongs here. */
-          *ptr = s;
+          *ptr = s + *ptr;
         } else if (ELF32_ST_BIND(sym->st_info) == STB_WEAK) {
           *ptr = 0;                    /* weak undefined resolves to NULL */
         } else {
@@ -339,26 +316,7 @@ static int apply_rel(so_module *mod, Elf32_Rel *rels, int n, int resolve,
 
     case R_ARM_GLOB_DAT:
     case R_ARM_JUMP_SLOT:
-      if (watch)
-        debugPrintf("[rel] slot 0x62ed38 type %d sym %d shndx %u val 0x%x resolve %d\n",
-                    type, symidx, (unsigned)sym->st_shndx, (unsigned)sym->st_value, resolve);
-      /* Symbol index 0 means "no symbol": the slot holds an address relative to
-       * the image, so the load bias is all it needs. Treating it as an import
-       * looked up an empty name, failed, and poisoned the slot -- which is how a
-       * static object's address became a pointer far outside the module. */
-      if (symidx == 0) {
-        *ptr += bias;
-        break;
-      }
-      /* A slot that already holds an address inside the image is a reference to
-       * one of the module's own objects, whatever the relocation's symbol says.
-       * The repacked SD library has slots like that pointing at its symbol for
-       * cos: resolving the symbol handed the engine the address of a function
-       * it then wrote through. Trusting the stored value keeps such slots
-       * pointing at the object they were linked against. */
-      /* Only for GLOB_DAT: a JUMP_SLOT is always a function and must be resolved
-       * by name, never treated as a data reference (doing that made a
-       * constructor call into the module's data and jump to 0). */
+      /* S (+ A). GOT/PLT slots normally carry addend 0. */
       if (sym->st_shndx != SHN_UNDEF) {
         *ptr = bias + sym->st_value;
       } else if (resolve) {
@@ -444,21 +402,6 @@ static uintptr_t so_resolve_symbol(so_module *mod, const DynLibFunction *funcs, 
   }
   if (name[0] == 'g' && name[1] == 'l' && name[2] >= 'A' && name[2] <= 'Z')
     return dcr_gl_lookup(name);
-  /* Nothing served this symbol. Say so: a slot left at zero (or worse, at its
-   * own address) is only noticed much later, as a jump into a data section. */
-  {
-    static char seen[64][48];
-    static unsigned n;
-    unsigned i = 0;
-    for (; i < n; i++)
-      if (!strcmp(seen[i], name))
-        break;
-    if (i == n && n < 64) {
-      snprintf(seen[n], sizeof seen[0], "%s", name);
-      n++;
-      debugPrintf("[so] %s: unresolved %s\n", mod->name, name);
-    }
-  }
   return 0;
 }
 

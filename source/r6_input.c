@@ -346,6 +346,30 @@ static void hold(Touch *t, int x, int y, int want) {
  * pixel cannot drag the view. */
 static int s_fire_nudged;
 
+/* Fire sweep: the button exists (data/automat/menucontrols/sa_fire_button
+ * .graphml is its state machine) but the port has not found its detect zone,
+ * so [controls] fire_cycle walks a grid over the right side -- each press of
+ * ZR tries the next point and logs it, and the one that shoots is the answer. */
+static int fire_point(int *x, int *y) {
+  static const short grid[][2] = {
+      {729, 375}, {640, 300}, {700, 300}, {760, 300}, {820, 300}, {640, 360},
+      {700, 360}, {760, 360}, {820, 360}, {640, 420}, {700, 420}, {760, 420},
+      {820, 420}, {760, 250}, {800, 250}, {840, 250}, {700, 250},
+  };
+  static unsigned pick;
+  if (!g_r6_cfg.fire_cycle) {
+    *x = g_r6_cfg.fire_x;
+    *y = g_r6_cfg.fire_y;
+    return 0;
+  }
+  const int n = (int)(sizeof(grid) / sizeof(grid[0]));
+  const int idx = (int)(pick % n);
+  *x = grid[idx][0];
+  *y = grid[idx][1];
+  pick++;
+  return idx + 1;
+}
+
 static void fire_held(int want) {
   if (!want) {
     s_fire_nudged = 0;
@@ -353,13 +377,17 @@ static void fire_held(int want) {
     return;
   }
   if (!s_fire.live) {
-    touch_begin_pad(&s_fire, g_r6_cfg.fire_x, g_r6_cfg.fire_y, 1);
+    int fx = g_r6_cfg.fire_x, fy = g_r6_cfg.fire_y;
+    const int idx = fire_point(&fx, &fy);
+    if (idx)
+      debugPrintf("[sweep] fire point %d at %d,%d\n", idx, fx, fy);
+    touch_begin_pad(&s_fire, fx, fy, 1);
     s_fire_nudged = 0;
     return;
   }
   if (!s_fire_nudged) {
     s_fire_nudged = 1;
-    touch_move(&s_fire, g_r6_cfg.fire_x + 1, g_r6_cfg.fire_y);
+    touch_move(&s_fire, s_fire.x + 1, s_fire.y);
   }
 }
 

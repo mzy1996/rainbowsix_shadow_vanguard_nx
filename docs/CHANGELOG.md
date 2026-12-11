@@ -2,6 +2,16 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **android32 runtime updated to v2.0.0.** The vendored 
+untime/ is that
+  tag now. Nothing in the port had to change for the ExeFS build to keep
+  working, but v2 brings a second way to ship: ./build.sh nro makes the port
+  a 32-bit NRO that hbl32 (in sphaira) starts directly -- no launcher NRO and
+  no xefs.nsp override, with + and - held for a second to close the game.
+  It also adds an optional deko3d renderer (PORT_GL = dkgl), SaltyNX status
+  output, the C++ exception table fix in dcr32.ld, and a log that reaches the
+  SD card every five seconds during play.
+
 * **960x640 is reverted.** Running the engine at 960 made it lay the menu and
   the briefing screens out for a stage the data does not hold -- they came out
   offset and squashed -- so ngine_width/height are back to 854x480, the size

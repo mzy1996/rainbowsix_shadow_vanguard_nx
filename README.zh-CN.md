@@ -93,7 +93,7 @@ APK 和数据请自备。本仓库与发布包都不含任何游戏文件。
 
 ## 构建
 
-需要 devkitPro（devkitARM + devkitA64）、MSYS2、`$(DEVKITPRO)/libnx32`，以及
+基于 **android32 v2.0.0** 构建。需要 devkitPro（devkitARM + devkitA64）、MSYS2、`$(DEVKITPRO)/libnx32`，以及
 `portlibs32/` 里的 32 位 Mesa（隔壁移植项目的 `deps/`、`portlibs32/` 里都有）。
 
 ```sh
@@ -115,7 +115,7 @@ NSO/NPDM 有问题时构建直接失败，而不是等到机器上。
 |---|---|
 | `source/` | 移植层：启动序列、JNI 应答、GL、音频、输入、配置 |
 | `launcher/` | 64 位 NRO，负责安装并启动 32 位程序 |
-| `runtime/` | 本移植所基于的 android32/dcr32 运行时（vendored） |
+| `runtime/` | 本移植所基于的 android32/dcr32 运行时，vendored 于 **v2.0.0** |
 | `tools/` | 构建、打包、校验，以及分析用的小工具（DEX 反汇编、ELF 字符串、HUD 测量） |
 | `docs/` | 从 APK 和引擎里读出来的东西，以及移植状态 |
 

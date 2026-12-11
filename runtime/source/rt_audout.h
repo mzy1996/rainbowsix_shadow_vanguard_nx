@@ -12,7 +12,7 @@
 /* Frames in one buffer (4 bytes a frame). Three are queued, so this sets the
  * latency: 1024 = 64 ms of sound ahead. Values: flappy 512; the others 1024. */
 #ifndef RT_AUDOUT_FRAMES
-#define RT_AUDOUT_FRAMES 512
+#define RT_AUDOUT_FRAMES 1024
 #endif
 
 /* audout started and the buffers made: 0, or -1 (logged). Later calls

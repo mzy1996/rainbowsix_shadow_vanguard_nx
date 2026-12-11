@@ -25,11 +25,7 @@ typedef struct {
 } AoBuf;
 _Static_assert(sizeof(AoBuf) == 0x28, "audout buffer descriptor");
 
-/* Six buffers of 512 frames: 64 ms of audio in flight (the same latency as the
- * original three of 1024) but six chances to refill instead of three, which is
- * what the engine's 70 ms frame stalls need. The click on a refill after a gap
- * is handled by the fade below, not by a deeper queue. */
-#define NBUF 6
+#define NBUF 3
 #define FRAME_BYTES (RT_AUDOUT_FRAMES * 4)
 #define BUF_BYTES ((FRAME_BYTES + 0xFFF) & ~0xFFF) /* whole pages: 1024 frames = one */
 /* the wait for a free buffer: a fraction of one buffer's time (10.7 ms at
@@ -43,7 +39,6 @@ static int g_ao_ready;
 static u32 g_out_rate = 48000;
 static volatile int g_cancel;
 static unsigned long g_underruns, g_append_fails, g_dropped, g_submits;
-static int g_resume_fade; /* a gap just ended: ramp the next buffer in */
 
 static Result ao_append(AoBuf *b) {
   u64 tag = (u64)(uintptr_t)b;
@@ -128,26 +123,13 @@ int rt_audout_submit(const int16_t *frames) {
   int queued = 0;
   for (int k = 0; k < NBUF; k++)
     queued += g_queued[k];
-  if (!queued && g_submits > NBUF) {
+  if (!queued && g_submits > NBUF)
     g_underruns++; /* audout had nothing left to play */
-    g_resume_fade = 1;
-  }
   while ((i = free_buffer()) < 0 && !g_cancel)
     svcSleepThread(WAIT_NS);
   if (i < 0)
     return -1;
   memcpy(g_pcm[i], frames, FRAME_BYTES);
-  /* After a gap the waveform restarts mid-cycle, which is the crack. Ramping
-   * the first 10 ms in makes the recovery inaudible. */
-  if (g_resume_fade) {
-    const int n = RT_AUDOUT_FRAMES < 480 ? RT_AUDOUT_FRAMES : 480;
-    for (int k = 0; k < n; k++) {
-      const int32_t gain = (int32_t)(32768 * k / n);
-      g_pcm[i][k * 2] = (int16_t)((int32_t)g_pcm[i][k * 2] * gain >> 15);
-      g_pcm[i][k * 2 + 1] = (int16_t)((int32_t)g_pcm[i][k * 2 + 1] * gain >> 15);
-    }
-    g_resume_fade = 0;
-  }
   armDCacheFlush(g_pcm[i], FRAME_BYTES);
   g_bufs[i].data_size = FRAME_BYTES;
   g_bufs[i].data_offset = 0;
