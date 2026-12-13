@@ -26,6 +26,7 @@ R6Config g_r6_cfg = {
     .input_log = 1,
     .fire_cycle = 1,
     .force_emulator = 0,
+    .gl_shader_log = 0,
     .crouch_cycle = 1,
     .invert_y = 0,
     .deadzone = 0.18f,
@@ -100,6 +101,12 @@ static const CfgOpt k_opts[] = {
      "# which is what this engine reads as walking forward. Set true if your\n"
      "# stick walks backwards.",
      CFG_BOOL, NULL, &g_r6_cfg.invert_move_y, 0, 0, 0, 0},
+    {"debug", "gl_shader_log", "false",
+     "Dump the shader sources the port rewrites. The engine names a sampler\n"
+     "# uniform `texture`, which shadows an ES 3 built-in and makes dkgl32's\n"
+     "# compiler reject the shader, so the port renames the variable; this\n"
+     "# prints the rewritten source for the first two.",
+     CFG_BOOL, NULL, &g_r6_cfg.gl_shader_log, 0, 0, 0, 0},
     {"debug", "input_log", "true",
      "Trace every touch the port sends and every button it maps: [touch]\n"
      "# down/move/up carries the pointer id, the point and the touchpad mode, and\n"

@@ -2,6 +2,16 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **dkgl 3D fixed: the engine shadows an ES 3 built-in.** Its fragment shaders
+  declare `uniform sampler2D texture;` and then call `texture(texture, vCoord0)`.
+  Mesa resolves the call to the built-in and compiles; uam, the compiler inside
+  dkgl32, resolves the name to the sampler and fails with "no function with name
+  'texture'" -- which left the 3D path drawing pink wireframe and recompiling
+  the failing shader every frame. The port now wraps `glShaderSource` and
+  renames only the *variable* (an identifier not followed by `(`) to `dkgl_tex`,
+  so the call still reads the built-in. `[debug] gl_shader_log` dumps the
+  rewritten source. The rename is harmless under Mesa.
+
 * **deko3d build (dkgl32 v0.1.0).** ./package_dkgl.sh builds the same port on
   deko3d and packs it as a second SD zip; the NSO is 1.76 MB against Mesa's
   3.68 MB. It links, but the engine imports 38 GLES 1 fixed-function names

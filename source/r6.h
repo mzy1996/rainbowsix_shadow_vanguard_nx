@@ -26,6 +26,7 @@ typedef struct R6Config {
   int input_log;   /* trace every touch and every button mapping */
   int fire_cycle;  /* walk a grid of fire positions, logging each */
   int force_emulator; /* take the emulator-only runtime paths on hardware */
+  int gl_shader_log;  /* dump the first rewritten shader sources */
   int crouch_cycle; /* walk crouch candidates, logging each */
   int invert_y;
   float deadzone;

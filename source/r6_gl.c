@@ -28,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <sys/stat.h>
 
 #include <switch.h>
@@ -40,6 +41,11 @@
 #include "util.h"
 
 typedef int32_t EGLint;
+
+/* [debug] gl_shader_log: dump the first shader sources the port rewrites.
+ * Declared here because the context creation sets it and the shader wrapper
+ * reads it. */
+static int s_shader_log;
 typedef uint32_t EGLBoolean;
 #define EGL_SUCCESS 0x3000
 #define EGL_ALPHA_SIZE 0x3021
@@ -162,6 +168,7 @@ int r6_gl_init(void) {
   dcr_window_size(&w, &h);
   s_w = w;
   s_h = h;
+  s_shader_log = g_r6_cfg.gl_shader_log;
   debugPrintf("[egl] GLES 2 context, window %dx%d, engine %dx%d%s\n", w, h, g_r6_cfg.engine_w,
               g_r6_cfg.engine_h, DCR_GL_MESA ? "" : " (null renderer: nothing is drawn)");
   return 0;
@@ -452,9 +459,90 @@ static void my_glCompressedTexSubImage2D(unsigned target, int level, int xo, int
   }
 }
 
+/* ---------------------------------------------------------- shader source
+ * The engine names a sampler uniform 	exture and then calls it:
+ *
+ *     uniform sampler2D texture;
+ *     gl_FragColor = texture(texture, vCoord0);
+ *
+ * GLSL ES 3.0 has a built-in also called 	exture, so the variable shadows
+ * it. Mesa picks the built-in and compiles; uam, the compiler inside dkgl32,
+ * resolves the name to the sampler and fails with "no function with name
+ * 'texture'" -- which is what left the 3D path drawing pink wireframe on
+ * deko3d. Renaming just the variable (an identifier not followed by ()
+ * keeps the call and satisfies both compilers. */
+#define R6_SHADER_MAX (160u * 1024u)
+static void (*real_shader_source)(unsigned, int, const char *const *, const int *);
+static char *s_shader_buf;
+static unsigned s_shader_renames;
+
+static char *rename_texture_var(char *src) {
+  char *out = malloc(R6_SHADER_MAX);
+  if (!out)
+    return src;
+  size_t o = 0;
+  for (size_t i = 0; src[i] && o + 16 < R6_SHADER_MAX;) {
+    if (src[i] == 't' && !strncmp(src + i, "texture", 7) &&
+        (i == 0 || !(isalnum((unsigned char)src[i - 1]) || src[i - 1] == '_'))) {
+      size_t j = i + 7;
+      while (src[j] == ' ' || src[j] == '\t')
+        j++;
+      if (src[j] != '(') { /* the variable, not the call */
+        memcpy(out + o, "dkgl_tex", 8);
+        o += 8;
+        i += 7;
+        continue;
+      }
+    }
+    out[o++] = src[i++];
+  }
+  out[o] = 0;
+  free(src);
+  return out;
+}
+
+
+static void my_glShaderSource(unsigned shader, int count, const char *const *str, const int *len) {
+  if (!real_shader_source)
+    real_shader_source = (void (*)(unsigned, int, const char *const *, const int *))resolve_real(
+        "glShaderSource", &my_glShaderSource);
+  if (!real_shader_source)
+    return;
+  if (!s_shader_buf && !(s_shader_buf = malloc(R6_SHADER_MAX))) {
+    real_shader_source(shader, count, str, len);
+    return;
+  }
+  size_t o = 0;
+  for (int i = 0; i < count && str && str[i]; i++) {
+    const size_t n = len && len[i] >= 0 ? (size_t)len[i] : strlen(str[i]);
+    if (o + n + 1 >= R6_SHADER_MAX)
+      break;
+    memcpy(s_shader_buf + o, str[i], n);
+    o += n;
+  }
+  s_shader_buf[o] = 0;
+  char *src = rename_texture_var(strdup(s_shader_buf));
+  if (src != s_shader_buf && strstr(src, "dkgl_tex")) {
+    if (s_shader_renames < 8) {
+      s_shader_renames++;
+      debugPrintf("[gl] shader %u: the 	exture uniform renamed (it shadows the ES 3 builtin)\n", shader);
+    }
+    if (s_shader_log && s_shader_renames <= 2)
+      debugPrintf("[gl] shader %u source:\n%s\n", shader, src);
+  }
+  const char *one = src;
+  real_shader_source(shader, 1, &one, NULL);
+  free(src);
+}
+
 uintptr_t port_gl_wrap(const char *name, uintptr_t real) {
   if (!name)
     return 0;
+  if (!strcmp(name, "glShaderSource")) {
+    if (!real_shader_source && real)
+      real_shader_source = (void (*)(unsigned, int, const char *const *, const int *))real;
+    return (uintptr_t)&my_glShaderSource;
+  }
   if (!strcmp(name, "glViewport")) {
     if (!real_viewport && real)
       real_viewport = (void (*)(int, int, int, int))real;
