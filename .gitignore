@@ -43,3 +43,6 @@ intro.mjpeg
 *.jpg
 *.png
 *.bmp
+
+# deko3d renderer: unzip a dkgl32 release here (package_dkgl.sh checks)
+dkgl32/

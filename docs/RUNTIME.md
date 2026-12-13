@@ -8,7 +8,7 @@ port, what is not, and why.
 |---|---|
 | ExeFS build (`./build.sh`) | **used** — this is how the port ships |
 | 32-bit NRO (`./build.sh nro`) | **not built**: see below |
-| `PORT_GL = dkgl` (deko3d) | **wired, not shipped**: needs dkgl32, which is not public yet |
+| `PORT_GL = dkgl` (deko3d) | **built and shipped as a second package**: `./package_dkgl.sh` |
 | SaltyNX status output | **on** — Status Monitor shows the port's FPS and resolution |
 | Log flushed to the SD card during play | **on** — every `RT_LOG_FLUSH_SECONDS` (5 s) |
 | C++ exceptions caught (`dcr32.ld`) | **on** — it is the runtime's own link script |
@@ -32,15 +32,41 @@ log only reached the card when it was closed.
 
 ## deko3d (`PORT_GL = dkgl`)
 
-`runtime.mk` grows a second renderer when `PORT_GL=dkgl` is passed:
+dkgl32 ([aks796/dkgl32](https://github.com/aks796/dkgl32), v0.1.0) is OpenGL ES
+3.x and EGL on deko3d for 32-bit programs. Unzip its release into this folder so
+that `dkgl32/lib/libdkgl.a` exists, then:
 
 ```sh
-PORT_GL=dkgl ./build.sh
+./package_dkgl.sh        # dist/..._sd_v1.0.1_dkgl.zip, the same port on deko3d
 ```
 
-It needs `dkgl32` (its `lib/libdkgl.a`), which upstream has not published yet,
-so the build stops with a clear message until that exists. Mesa stays the
-default and is what every build here uses.
+The NSO comes out at 1.76 MB against Mesa's 3.68 MB.
+
+**What it cannot do yet for this game.** The engine imports 145 `gl*` names.
+dkgl32 has 95 of them; 12 more are plain OES aliases of core ES 2/3 calls
+(`glBindFramebufferOES` -> `glBindFramebuffer`, and so on); the remaining **38
+are GLES 1 fixed-function calls**:
+
+```
+glMatrixMode  glLoadIdentity  glLoadMatrixf  glMultMatrixf  glPushMatrix
+glPopMatrix   glVertexPointer glNormalPointer glColorPointer glTexCoordPointer
+glEnableClientState  glDisableClientState  glClientActiveTexture
+glMultiTexCoord4f  glColor4f  glColor4ub  glNormal3f  glTexEnvi  glTexEnvf
+glTexEnvfv  glAlphaFunc  glShadeModel  glPointSize  glPointParameterf
+glPointParameterfv  glLightf  glLightfv  glLightModelf  glLightModelfv
+glMaterialf  glMaterialfv  glFogf  glFogfv  glClipPlanef  glTexImage3DOES
+glTexSubImage3DOES  glCompressedTexImage3DOES  glCompressedTexSubImage3DOES
+```
+
+`tools/check_dkgl.py` prints that list from the engine's own import table.
+
+The port links dkgl without Mesa's GLES 1 archive, and the build **succeeds**:
+those names are not link-time symbols here, they are looked up when the engine
+loads, so they end up on the runtime's stand-ins. Whether the 2D path (menus,
+HUD, briefings) survives that is what the dkgl package is for testing — Mesa,
+which serves all of them, stays the default and is what the release notes point
+at. A GLES 1 -> ES 2 layer would be the way to make deko3d a first-class
+renderer for this engine.
 
 ## `[debug] force_emulator`
 

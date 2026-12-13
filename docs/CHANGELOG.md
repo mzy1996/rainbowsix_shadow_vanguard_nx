@@ -2,6 +2,14 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **deko3d build (dkgl32 v0.1.0).** ./package_dkgl.sh builds the same port on
+  deko3d and packs it as a second SD zip; the NSO is 1.76 MB against Mesa's
+  3.68 MB. It links, but the engine imports 38 GLES 1 fixed-function names
+  dkgl32 does not implement (glMatrixMode, glVertexPointer, glTexEnvi, the light
+  and fog calls ...); they resolve at load time rather than at link time, so
+  what they do to the 2D path is what the package is for testing.
+  	ools/check_dkgl.py prints the list, and Mesa stays the default.
+
 * **Fire, still.** The Java layer transformed touch coordinates through
   Game.tx() / Game.ty() before handing them to the engine (both are
   piecewise maps with breakpoints at 190/380/770), so the engine's detect zones

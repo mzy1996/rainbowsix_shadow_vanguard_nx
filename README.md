@@ -104,7 +104,7 @@ Other settings: `[display] resolution`, `engine_width/height`, `fps`,
 
 ## Building
 
-Built against **android32 v2.0.0**. Requires devkitPro with devkitARM and devkitA64, MSYS2, `libnx32` at
+Built against **android32 v2.0.0**, with Mesa as the renderer; ./package_dkgl.sh makes an experimental deko3d one. Requires devkitPro with devkitARM and devkitA64, MSYS2, `libnx32` at
 `$(DEVKITPRO)/libnx32`, and 32-bit Mesa in `portlibs32/` (the sibling ports'
 `deps/` and `portlibs32/` provide both).
 

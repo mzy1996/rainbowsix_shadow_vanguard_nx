@@ -93,7 +93,7 @@ APK 和数据请自备。本仓库与发布包都不含任何游戏文件。
 
 ## 构建
 
-基于 **android32 v2.0.0** 构建。需要 devkitPro（devkitARM + devkitA64）、MSYS2、`$(DEVKITPRO)/libnx32`，以及
+基于 **android32 v2.0.0** 构建，渲染器默认 Mesa；./package_dkgl.sh 可打出实验性的 deko3d 版本。需要 devkitPro（devkitARM + devkitA64）、MSYS2、`$(DEVKITPRO)/libnx32`，以及
 `portlibs32/` 里的 32 位 Mesa（隔壁移植项目的 `deps/`、`portlibs32/` 里都有）。
 
 ```sh
