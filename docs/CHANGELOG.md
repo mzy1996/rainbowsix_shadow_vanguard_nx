@@ -2,6 +2,16 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Fire, still.** The Java layer transformed touch coordinates through
+  Game.tx() / Game.ty() before handing them to the engine (both are
+  piecewise maps with breakpoints at 190/380/770), so the engine's detect zones
+  need not sit where the layout record says. [controls] fire_cycle therefore
+  walks a 30-point grid -- the Fire record's own centre and its neighbours
+  first, then the right side, the middle and the left -- and each press is a
+  tap, since the button's state machine resolves a single shot on release.
+  [sweep] fire point N at x,y in debug.log says which point was used; the
+  [audio] play ... line right after it names the shot.
+
 * **Everything of runtime v2.0.0 except the NRO output is wired up**
   ([docs/RUNTIME.md](RUNTIME.md)): SaltyNX gets the port's FPS and resolution
   for Status Monitor, the log reaches the SD card every five seconds during

@@ -351,10 +351,17 @@ static int s_fire_nudged;
  * so [controls] fire_cycle walks a grid over the right side -- each press of
  * ZR tries the next point and logs it, and the one that shoots is the answer. */
 static int fire_point(int *x, int *y) {
+  /* The Fire record's own centre first, then its neighbours, then the whole
+   * right side, the centre and the left side: the Java layer transformed touch
+   * coordinates with Game.tx()/ty() before handing them to the engine, so the
+   * zone may not be where the record says. */
   static const short grid[][2] = {
-      {729, 375}, {640, 300}, {700, 300}, {760, 300}, {820, 300}, {640, 360},
-      {700, 360}, {760, 360}, {820, 360}, {640, 420}, {700, 420}, {760, 420},
-      {820, 420}, {760, 250}, {800, 250}, {840, 250}, {700, 250},
+      {729, 375}, {729, 340}, {729, 410}, {780, 375}, {680, 375},
+      {700, 300}, {760, 300}, {820, 300}, {640, 300}, {700, 360},
+      {760, 360}, {820, 360}, {700, 420}, {760, 420}, {820, 420},
+      {760, 240}, {820, 240}, {840, 400}, {840, 450}, {760, 450},
+      {427, 240}, {500, 240}, {640, 240}, {600, 300}, {640, 360},
+      {300, 300}, {150, 360}, {100, 240}, {250, 400}, {125, 418},
   };
   static unsigned pick;
   if (!g_r6_cfg.fire_cycle) {
@@ -383,11 +390,20 @@ static void fire_held(int want) {
       debugPrintf("[sweep] fire point %d at %d,%d\n", idx, fx, fy);
     touch_begin_pad(&s_fire, fx, fy, 1);
     s_fire_nudged = 0;
+    s_fire_ticks = 0;
     return;
   }
   if (!s_fire_nudged) {
     s_fire_nudged = 1;
     touch_move(&s_fire, s_fire.x + 1, s_fire.y);
+  }
+  /* While sweeping, each press is a tap: the fire button's own state machine
+   * (sa_fire_button.graphml: Idle -> SelectSingleShoot -> Shooting -> EndFire)
+   * resolves a single shot on the release. */
+  if (g_r6_cfg.fire_cycle && ++s_fire_ticks >= 3) {
+    s_fire_ticks = 0;
+    s_fire_nudged = 0;
+    touch_end_pad(&s_fire, 1);
   }
 }
 
