@@ -287,6 +287,24 @@ static const CfgMigrate k_migrate[] = {
     {"controls", "weapon_y", "29", "21", 13},
     {"controls", "grenade_x", "869", "774", 13},
     {"controls", "grenade_y", "157", "117", 13},
+    {"controls", "stick_x", "137", "122", 14},
+    {"controls", "stick_y", "504", "376", 14},
+    {"controls", "stick_r", "64", "48", 14},
+    {"controls", "camera_x", "480", "427", 14},
+    {"controls", "camera_y", "320", "240", 14},
+    {"controls", "camera_r", "200", "150", 14},
+    {"controls", "fire_x", "820", "729", 14},
+    {"controls", "fire_y", "500", "375", 14},
+    {"controls", "aim_x", "932", "828", 14},
+    {"controls", "aim_y", "615", "461", 14},
+    {"controls", "sprint_x", "598", "532", 14},
+    {"controls", "sprint_y", "615", "461", 14},
+    {"controls", "crouch_x", "67", "60", 14},
+    {"controls", "crouch_y", "621", "466", 14},
+    {"controls", "weapon_x", "896", "798", 14},
+    {"controls", "weapon_y", "29", "21", 14},
+    {"controls", "grenade_x", "869", "774", 14},
+    {"controls", "grenade_y", "157", "117", 14},
 };
 
 static const CfgTable k_table = {
@@ -294,7 +312,7 @@ static const CfgTable k_table = {
     .nopts = CFG_COUNT(k_opts),
     .migrate = k_migrate,
     .nmigrate = CFG_COUNT(k_migrate),
-    .version = 13,
+    .version = 14,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the

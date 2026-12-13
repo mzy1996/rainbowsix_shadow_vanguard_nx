@@ -2,6 +2,15 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **The shader rename had to stop at a word boundary.** The first version
+  matched the prefix `texture` of `texture2D(` and `textureCube(` and renamed
+  those built-ins too, which turned every draw into the pink wireframe fallback
+  (`error: no function with name 'dkgl_tex2D'`). Only an identifier `texture`
+  now, with a non-word character on both sides. The port also logs each
+  `glGetShaderInfoLog` as `[gl] error N (context ...)`, and config version 14
+  repairs the values the 960x640 experiment left behind (stick_x 137 -> 122 and
+  the rest), which the log had been reporting as out of range.
+
 * **dkgl 3D fixed: the engine shadows an ES 3 built-in.** Its fragment shaders
   declare `uniform sampler2D texture;` and then call `texture(texture, vCoord0)`.
   Mesa resolves the call to the built-in and compiles; uam, the compiler inside

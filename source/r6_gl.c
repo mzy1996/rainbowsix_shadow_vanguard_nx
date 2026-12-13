@@ -482,8 +482,11 @@ static char *rename_texture_var(char *src) {
     return src;
   size_t o = 0;
   for (size_t i = 0; src[i] && o + 16 < R6_SHADER_MAX;) {
+    /* Both ends must be a word boundary: 	exture2D and 	extureCube are
+     * built-ins of their own and must keep their names. */
     if (src[i] == 't' && !strncmp(src + i, "texture", 7) &&
-        (i == 0 || !(isalnum((unsigned char)src[i - 1]) || src[i - 1] == '_'))) {
+        (i == 0 || !(isalnum((unsigned char)src[i - 1]) || src[i - 1] == '_')) &&
+        !(isalnum((unsigned char)src[i + 7]) || src[i + 7] == '_')) {
       size_t j = i + 7;
       while (src[j] == ' ' || src[j] == '\t')
         j++;
