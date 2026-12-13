@@ -2,6 +2,17 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Fire, found in the engine instead of on the screen.** `Application::
+  isPressKeyFire` is not a method: it is a **one-byte flag in the engine's
+  `.bss`** (`0x62a7c4` in this build, next to `isPressKeyUpDown` at `0x62a7c5`
+  and `isPressKey_C` at `0x62a7e8`). The shoot code reads it every frame, and
+  the phone's fire button is what set it -- which is why no screen position ever
+  worked: the port was pressing a button whose only job is to set this flag.
+  `[controls] fire_native = 1` (the default) now writes it straight from ZR;
+  `2` calls `Hud::PrepareShoot()` instead, `0` returns to pressing
+  `fire_x` / `fire_y` on screen. The boot log prints the flag's address and the
+  mode.
+
 * **The shader rename had to stop at a word boundary.** The first version
   matched the prefix `texture` of `texture2D(` and `textureCube(` and renamed
   those built-ins too, which turned every draw into the pink wireframe fallback

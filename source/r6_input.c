@@ -123,6 +123,19 @@ static void touch_end_pad(Touch *t, int mode);
 static void touch_begin(Touch *t, int x, int y) { touch_begin_pad(t, x, y, 0); }
 
 static fn_touch g_entry_pressed, g_entry_moved, g_entry_released;
+
+/* The engine's own HUD API. Poking the fire button with a touch has never
+ * worked, but the engine exports what the button does: Gameplay::GetHud()
+ * hands out the Hud, and Hud::PrepareShoot() is the trigger. Firing through
+ * these needs no coordinates at all. */
+typedef void *(*fn_get_hud)(void);
+typedef void (*fn_hud_void)(void *);
+static fn_get_hud g_get_hud;
+static fn_hud_void g_prepare_shoot;
+/* Application::isPressKeyFire is not a function: it is a one-byte flag in the
+ * engine's .bss (0x62a7c4 in this build) that the shoot code reads every
+ * frame. The phone's fire button set it; writing it is what firing is. */
+static unsigned char *g_fire_flag;
 static int g_log; /* [debug] input_log: trace every touch the port sends */
 extern Touch s_fire; /* the hold in the button section below */
 
@@ -377,6 +390,32 @@ static int fire_point(int *x, int *y) {
   return idx + 1;
 }
 
+static int g_fire_native;
+
+static void fire_native(int want) {
+  if (!g_fire_native)
+    return;
+  static unsigned n;
+  if (g_fire_native == 1 && g_fire_flag) {
+    *g_fire_flag = want ? 1 : 0;
+    if (n < 6) {
+      n++;
+      debugPrintf("[hud] isPressKeyFire = %d\n", want ? 1 : 0);
+    }
+    return;
+  }
+  if (g_fire_native == 2 && want && g_get_hud && g_prepare_shoot) {
+    void *hud = g_get_hud();
+    if (!hud)
+      return;
+    if (n < 6) {
+      n++;
+      debugPrintf("[hud] PrepareShoot() on hud %p\n", hud);
+    }
+    g_prepare_shoot(hud);
+  }
+}
+
 static void fire_held(int want) {
   if (!want) {
     s_fire_nudged = 0;
@@ -472,6 +511,18 @@ void r6_input_init(void) {
   f_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchMoved");
   f_released = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchReleased");
   g_log = g_r6_cfg.input_log;
+  g_fire_native = g_r6_cfg.fire_native;
+  g_get_hud = (fn_get_hud)so_try_find_addr_rx(&g_r6_mod, "_ZN8Gameplay6GetHudEv");
+  g_prepare_shoot = (fn_hud_void)so_try_find_addr_rx(&g_r6_mod, "_ZN3Hud12PrepareShootEv");
+  {
+    void *flag = (void *)so_try_find_addr_rx(&g_r6_mod, "_ZN11Application14isPressKeyFireE");
+    if (!flag)
+      flag = (void *)((uintptr_t)g_r6_mod.load_virtbase + 0x62a7c4u);
+    g_fire_flag = (unsigned char *)flag;
+  }
+  debugPrintf("[hud] engine API: GetHud %s, PrepareShoot %s, isPressKeyFire %p (mode %d)\n",
+              g_get_hud ? "ok" : "missing", g_prepare_shoot ? "ok" : "missing",
+              (void *)g_fire_flag, g_fire_native);
   f_pad_pressed = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadPressed");
   f_pad_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadMoved");
   f_pad_released = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadReleased");
@@ -538,7 +589,9 @@ void r6_input_poll(void) {
   if (g_log || fire)
     debugPrintf("[act] ZR fire=%d point %d,%d entry %s\n", fire, g_r6_cfg.fire_x,
                 g_r6_cfg.fire_y, g_r6_cfg.fire_entry == 1 ? "touchPad" : "touch");
-  fire_held(fire);
+  fire_native(fire);
+  if (!g_fire_native)
+    fire_held(fire);
   if (g_log || aim)
     debugPrintf("[act] ZL aim=%d point %d,%d\n", aim, g_r6_cfg.aim_x, g_r6_cfg.aim_y);
   hold(&s_aim, g_r6_cfg.aim_x, g_r6_cfg.aim_y, aim);
