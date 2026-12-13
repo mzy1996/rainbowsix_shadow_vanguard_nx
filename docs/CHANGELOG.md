@@ -2,6 +2,14 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Six ways to fire, one per press.** isPressKeyFire is written but the shoot
+  code ignores it, so [controls] fire_native = 9 now walks the engine's other
+  HUD entry points on successive presses of ZR -- Hud::PrepareShoot(),
+  Hud::UpdateActionButton(id, state, 0), Hud::ActivateButtonByName("Fire",
+  ..), Hud::UpdateControls(..) and the same by-name call on Fire2 -- logging
+  [hud] fire strategy N of 6 each time. Whichever press fires names the entry
+  to keep. A fixed number (0..5) pins one.
+
 * **Fire, found in the engine instead of on the screen.** `Application::
   isPressKeyFire` is not a method: it is a **one-byte flag in the engine's
   `.bss`** (`0x62a7c4` in this build, next to `isPressKeyUpDown` at `0x62a7c5`

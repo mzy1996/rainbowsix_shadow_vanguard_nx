@@ -132,6 +132,12 @@ typedef void *(*fn_get_hud)(void);
 typedef void (*fn_hud_void)(void *);
 static fn_get_hud g_get_hud;
 static fn_hud_void g_prepare_shoot;
+typedef void (*fn_hud_i)(void *, int);
+typedef void (*fn_hud_iii)(void *, int, int, int);
+typedef void (*fn_hud_name)(void *, const char *, int, int, int, int);
+static fn_hud_iii g_update_action;
+static fn_hud_name g_activate_by_name;
+static fn_hud_i g_update_controls;
 /* Application::isPressKeyFire is not a function: it is a one-byte flag in the
  * engine's .bss (0x62a7c4 in this build) that the shoot code reads every
  * frame. The phone's fire button set it; writing it is what firing is. */
@@ -395,24 +401,46 @@ static int g_fire_native;
 static void fire_native(int want) {
   if (!g_fire_native)
     return;
-  static unsigned n;
-  if (g_fire_native == 1 && g_fire_flag) {
-    *g_fire_flag = want ? 1 : 0;
-    if (n < 6) {
-      n++;
-      debugPrintf("[hud] isPressKeyFire = %d\n", want ? 1 : 0);
-    }
-    return;
+  /* fire_native = 9 tries a different engine entry on each press, so one test
+   * run covers them all; the log says which one this press used. */
+  static int mode;
+  if (want && g_fire_native == 9) {
+    mode = (mode + 1) % 6;
+    debugPrintf("[hud] fire strategy %d of 6\n", mode);
   }
-  if (g_fire_native == 2 && want && g_get_hud && g_prepare_shoot) {
-    void *hud = g_get_hud();
-    if (!hud)
-      return;
-    if (n < 6) {
-      n++;
-      debugPrintf("[hud] PrepareShoot() on hud %p\n", hud);
-    }
-    g_prepare_shoot(hud);
+  const int m = g_fire_native == 9 ? mode : g_fire_native - 1;
+  void *hud = g_get_hud ? g_get_hud() : 0;
+
+  switch (m) {
+  case 0:
+    if (g_fire_flag)
+      *g_fire_flag = want ? 1 : 0;
+    break;
+  case 1:
+    if (want && g_prepare_shoot && hud)
+      g_prepare_shoot(hud);
+    break;
+  case 2:
+    if (g_update_action && hud)
+      g_update_action(hud, 0, want ? 1 : 0, 0);
+    break;
+  case 3:
+    if (g_activate_by_name && hud)
+      g_activate_by_name(hud, want ? "Fire" : "Fire", want ? 1 : 0, 0, 0, 0);
+    break;
+  case 4:
+    if (g_update_controls && hud)
+      g_update_controls(hud, want ? 1 : 0);
+    break;
+  default:
+    if (g_activate_by_name && hud)
+      g_activate_by_name(hud, "Fire2", want ? 1 : 0, 0, 1, 0);
+    break;
+  }
+  static unsigned n;
+  if (want && n < 20) {
+    n++;
+    debugPrintf("[hud] fire want=1 strategy %d (hud %p, mode %d)\n", m, hud, g_fire_native);
   }
 }
 
@@ -514,14 +542,20 @@ void r6_input_init(void) {
   g_fire_native = g_r6_cfg.fire_native;
   g_get_hud = (fn_get_hud)so_try_find_addr_rx(&g_r6_mod, "_ZN8Gameplay6GetHudEv");
   g_prepare_shoot = (fn_hud_void)so_try_find_addr_rx(&g_r6_mod, "_ZN3Hud12PrepareShootEv");
+  g_update_action = (fn_hud_iii)so_try_find_addr_rx(&g_r6_mod, "_ZN3Hud18UpdateActionButtonEiii");
+  g_activate_by_name = (fn_hud_name)so_try_find_addr_rx(&g_r6_mod, "_ZN3Hud20ActivateButtonByNameEPKcbbib");
+  g_update_controls = (fn_hud_i)so_try_find_addr_rx(&g_r6_mod, "_ZN3Hud14UpdateControlsEib");
   {
     void *flag = (void *)so_try_find_addr_rx(&g_r6_mod, "_ZN11Application14isPressKeyFireE");
     if (!flag)
       flag = (void *)((uintptr_t)g_r6_mod.load_virtbase + 0x62a7c4u);
     g_fire_flag = (unsigned char *)flag;
   }
-  debugPrintf("[hud] engine API: GetHud %s, PrepareShoot %s, isPressKeyFire %p (mode %d)\n",
+  debugPrintf("[hud] engine API: GetHud %s PrepareShoot %s UpdateActionButton %s",
               g_get_hud ? "ok" : "missing", g_prepare_shoot ? "ok" : "missing",
+              g_update_action ? "ok" : "missing");
+  debugPrintf(" ActivateButtonByName %s UpdateControls %s flag %p (mode %d)\n",
+              g_activate_by_name ? "ok" : "missing", g_update_controls ? "ok" : "missing",
               (void *)g_fire_flag, g_fire_native);
   f_pad_pressed = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadPressed");
   f_pad_moved = (fn_touch)so_try_find_addr_rx(&g_r6_mod, R6_PFX "Game_nativeTouchPadMoved");

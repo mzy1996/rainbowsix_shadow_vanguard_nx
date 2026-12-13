@@ -27,7 +27,7 @@ R6Config g_r6_cfg = {
     .fire_cycle = 1,
     .force_emulator = 0,
     .gl_shader_log = 0,
-    .fire_native = 1,
+    .fire_native = 9,
     .crouch_cycle = 1,
     .invert_y = 0,
     .deadzone = 0.18f,
@@ -126,13 +126,13 @@ static const CfgOpt k_opts[] = {
      "# control you want to locate, read debug.log, put the numbers into\n"
      "# [controls], then turn it off again.",
      CFG_BOOL, NULL, &g_r6_cfg.touch_probe, 0, 0, 0, 0},
-    {"controls", "fire_native", "1",
+    {"controls", "fire_native", "9",
      "How ZR fires. 1 writes the engine's own flag, Application::isPressKeyFire,\n"
      "# a one-byte global in the engine's .bss that its shoot code reads every\n"
      "# frame -- the phone's fire button set the same flag. 2 calls\n"
      "# Hud::PrepareShoot() instead. 0 goes back to pressing fire_x / fire_y on\n"
      "# screen.",
-     CFG_INT, "0,1,2", &g_r6_cfg.fire_native, 0, 2, 0, 0},
+     CFG_INT, "0,1,2,3,4,5,9", &g_r6_cfg.fire_native, 0, 9, 0, 0},
     {"controls", "fire_entry", "0",
      "Which native the fire button goes through: 0 is Game_nativeTouch*, 1 is\n"
      "# Game_nativeTouchPad*. Try 1 if ZR does nothing.",
