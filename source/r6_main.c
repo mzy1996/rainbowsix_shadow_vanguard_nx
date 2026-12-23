@@ -348,9 +348,10 @@ void port_run(void) {
   game_init(g_jni_env, g_r6_cls_game);
   debugPrintf("[r6] Game.nativeInit done\n");
 
-  /* The device the engine thinks it has: an Xperia Play with its slide out,
-   * both touchpads present. These four natives are setters despite their
-   * names (Java calls them from onTouchEvent / onConfigurationChanged). */
+  /* The device state: Xperia Play with its gamepad slider CLOSED
+   * (nativeIsSlideEnable = 0), so the engine runs its pure on-screen HUD
+   * touch controls. Leaving slide_en at 1 caused Hud::UpdateActions to
+   * discard Event 0 (the on-screen Fire button) and Event 71 (run_button). */
   {
     fn_keyset slide_en = (fn_keyset)lookup("Game_nativeIsSlideEnable");
     fn_keyset slide_ch = (fn_keyset)lookup("Game_nativeIsSlideChange");
@@ -360,12 +361,12 @@ void port_run(void) {
     /* Every event the port sends from here on is an ordinary screen touch
      * (what the phone's Java forwarded for its on-screen HUD); r6_input.c
      * keeps these set that way. */
-    if (slide_en) slide_en(g_jni_env, g_r6_cls_game, 1);
+    if (slide_en) slide_en(g_jni_env, g_r6_cls_game, 0);
     if (slide_ch) slide_ch(g_jni_env, g_r6_cls_game, 0);
     if (pad) pad(g_jni_env, g_r6_cls_game, 0);
     if (lpad) lpad(g_jni_env, g_r6_cls_game, -1);
     if (rpad) rpad(g_jni_env, g_r6_cls_game, -1);
-    debugPrintf("[r6] device: screen touches only (the on-screen HUD)\n");
+    debugPrintf("[r6] device: screen touches only (slide closed, on-screen HUD enabled)\n");
   }
 
   debugPrintf("[r6] GameRenderer.nativeStart(1, %d, %d, %d)\n", g_r6_cfg.engine_w,

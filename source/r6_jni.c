@@ -713,7 +713,7 @@ const JMethodDef jni_method_defs[] = {    /* GLResLoader */
     {PKG "Game", "getMoveCamera_Flexible_X", NULL, h_no},
     {PKG "Game", "getMoveCamera_Flexible_Y", NULL, h_no},
     {PKG "Game", "isXperiaPlayPhone", NULL, h_yes},
-    {PKG "Game", "isSlideEnable", NULL, h_yes},
+    {PKG "Game", "isSlideEnable", NULL, h_no},
     {PKG "Game", "isSlideChange", NULL, h_no},
     {PKG "Game", "Exit", NULL, h_exit},
     {PKG "Game", "db", NULL, h_device_id_bytes},

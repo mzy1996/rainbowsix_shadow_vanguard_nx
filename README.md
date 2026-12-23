@@ -81,10 +81,10 @@ pixels — exactly what the phone's Java layer forwarded.
 |---|---|---|
 | **left stick** | move | the movement stick, centre (122, 376) |
 | **right stick** | look | drag across the camera area, centre (427, 240) |
-| **ZR** | fire | the play area |
+| **ZR** | fire | right bullet button (712, 372) |
 | **ZL** | aim / scope | bottom-right button (828, 461) |
-| **B** | sprint | bottom-centre button (532, 461) |
-| **A** | crouch | bottom-left button (24, 448) |
+| **B** | sprint / cover | bottom-centre button (532, 461) |
+| **A** | crouch | bottom-left crouch zone (10, 472) |
 | **Y** | reload | tap the weapon icon (798, 21) |
 | **R** | throw grenade | tap the grenade icon (774, 117) |
 | **D-pad left / right** | previous / next weapon | swipe the weapon icon |

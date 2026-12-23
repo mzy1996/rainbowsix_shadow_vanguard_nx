@@ -23,12 +23,12 @@ R6Config g_r6_cfg = {
     .touch_probe = 0,
     .letterbox = 0,
     .fire_entry = 0,
-    .input_log = 1,
-    .fire_cycle = 1,
+    .input_log = 0,
+    .fire_cycle = 0,
     .force_emulator = 0,
     .gl_shader_log = 0,
-    .fire_native = 9,
-    .crouch_cycle = 1,
+    .fire_native = 0,
+    .crouch_cycle = 0,
     .invert_y = 0,
     .deadzone = 0.18f,
     /* The HUD, read off the game's own 854x480 layout. */
@@ -38,15 +38,15 @@ R6Config g_r6_cfg = {
     .camera_x = 427,
     .camera_y = 240,
     .camera_r = 150,
-    .fire_x = 729,
-    .fire_y = 375,
+    .fire_x = 712,
+    .fire_y = 372,
     .aim_x = 828,
     .aim_y = 461,
     .sprint_x = 532,
     .sprint_y = 461,
-    .crouch_x = 60,
-    .crouch_y = 466,
-    .weapon_x = 897,
+    .crouch_x = 10,
+    .crouch_y = 472,
+    .weapon_x = 798,
     .weapon_y = 21,
     .grenade_x = 774,
     .grenade_y = 117,
@@ -59,14 +59,13 @@ static int s_scale = 0;
 static const CfgOpt k_opts[] = {
     CFG_ROW_RESOLUTION("auto", CFG_HELP_RESOLUTION),
     {"display", "fps", "60", "Frame rate: 60 or 30.", CFG_INT, "60,30", &s_fps, 0, 0, 0, 0},
-    {"display", "engine_width", "960",
-     "Width the engine believes it renders at. 960x640 makes it pick the\n"
-     "# screen and the size this data set was authored for; the GPU scales the\n"
-     "# result to the window (854x480 and 1280x720 are both 16:9).",
+    {"display", "engine_width", "854",
+     "Width the engine believes it renders at. 854x480 matches the shipping\n"
+     "# 16:9 menu and briefing layouts; the GPU scales it 1.5x to 1280x720.",
      CFG_INT, "854,960,1280", &g_r6_cfg.engine_w, 0, 0, 0, 0},
-    {"display", "engine_height", "640",
+    {"display", "engine_height", "480",
      "Height the engine believes it renders at.",
-     CFG_INT, "480,540,720", &g_r6_cfg.engine_h, 0, 0, 0, 0},
+     CFG_INT, "480,540,640,720", &g_r6_cfg.engine_h, 0, 0, 0, 0},
     {"display", "scale_mode", "stretch",
      "stretch fills the whole window; aspect keeps the engine's shape with\n"
      "# black bars at the sides.",
@@ -108,10 +107,10 @@ static const CfgOpt k_opts[] = {
      "# compiler reject the shader, so the port renames the variable; this\n"
      "# prints the rewritten source for the first two.",
      CFG_BOOL, NULL, &g_r6_cfg.gl_shader_log, 0, 0, 0, 0},
-    {"debug", "input_log", "true",
+    {"debug", "input_log", "false",
      "Trace every touch the port sends and every button it maps: [touch]\n"
-     "# down/move/up carries the pointer id, the point and the touchpad mode, and\n"
-     "# [act] carries each Switch button with the point it presses. This is what\n"
+     "# down/move/up carries the pointer id and point, and [act] logs button\n"
+     "# edges with the coordinates pressed. Off during normal play; turn on\n"
      "# to read when a control does the wrong thing.",
      CFG_BOOL, NULL, &g_r6_cfg.input_log, 0, 0, 0, 0},
     {"debug", "force_emulator", "false",
@@ -126,31 +125,17 @@ static const CfgOpt k_opts[] = {
      "# control you want to locate, read debug.log, put the numbers into\n"
      "# [controls], then turn it off again.",
      CFG_BOOL, NULL, &g_r6_cfg.touch_probe, 0, 0, 0, 0},
-    {"controls", "fire_native", "9",
-     "How ZR fires. 1 writes the engine's own flag, Application::isPressKeyFire,\n"
-     "# a one-byte global in the engine's .bss that its shoot code reads every\n"
-     "# frame -- the phone's fire button set the same flag. 2 calls\n"
-     "# Hud::PrepareShoot() instead. 0 goes back to pressing fire_x / fire_y on\n"
-     "# screen.",
-     CFG_INT, "0,1,2,3,4,5,9", &g_r6_cfg.fire_native, 0, 9, 0, 0},
+    {"controls", "fire_native", "0",
+     "Legacy option kept for config compatibility (0 = native HUD Fire touch).",
+     CFG_INT, "0", &g_r6_cfg.fire_native, 0, 10, 0, 0},
     {"controls", "fire_entry", "0",
-     "Which native the fire button goes through: 0 is Game_nativeTouch*, 1 is\n"
-     "# Game_nativeTouchPad*. Try 1 if ZR does nothing.",
+     "Legacy option kept for config compatibility (0 = Game_nativeTouch*).",
      CFG_INT, "0,1", &g_r6_cfg.fire_entry, 0, 1, 0, 0},
-    {"controls", "fire_cycle", "true",
-     "Calibration for fire. The button exists -- sa_fire_button.graphml is its\n"
-     "# state machine -- but its detect zone has not been found, so with this on\n"
-     "# each press of ZR tries the next point of a grid over the right side and\n"
-     "# debug.log says which: press ZR until a shot goes off, note the [sweep]\n"
-     "# line, and put those numbers into fire_x / fire_y.",
+    {"controls", "fire_cycle", "false",
+     "Legacy diagnostic sweep option (off).",
      CFG_BOOL, NULL, &g_r6_cfg.fire_cycle, 0, 0, 0, 0},
-    {"controls", "crouch_cycle", "true",
-     "Calibration for crouch. The bottom-left corner is close to the movement\n"
-     "# stick's own grab area, so both the icon's centre and the layout file's\n"
-     "# position have missed. With this on, each press of A tries the next\n"
-     "# candidate and debug.log says which -- press A until the character\n"
-     "# crouches, note the [crouch] candidate line, and put those numbers into\n"
-     "# crouch_x / crouch_y.",
+    {"controls", "crouch_cycle", "false",
+     "Legacy diagnostic sweep option (off).",
      CFG_BOOL, NULL, &g_r6_cfg.crouch_cycle, 0, 0, 0, 0},
     {"controls", "invert_y", "false", "Invert the right stick's up/down axis.",
      CFG_BOOL, NULL, &g_r6_cfg.invert_y, 0, 0, 0, 0},
@@ -174,18 +159,21 @@ static const CfgOpt k_opts[] = {
     {"controls", "camera_r", "150", "How far the camera drag may travel before it wraps.",
      CFG_INT, "80,120,150,200", &g_r6_cfg.camera_r, 0, 0, 0, 0},
 
-    {"controls", "fire_x", "729",
-     "ZR: fire. The bullet-marked button on the right, engine pixel 729,375:\n"
-     "# the HUD layout file's Fire record is 410,250 in its own 480x320 space.",
+    {"controls", "fire_x", "712",
+     "ZR: fire. Inside the Fire detect circle in both HUD1.array (on foot,\n"
+     "# 410,250 r=45) and hud_turret.array (turret, 380,245 r=30).",
      CFG_INT, NULL, &g_r6_cfg.fire_x, 0, 854, 0, 0},
-    {"controls", "fire_y", "375", "ZR: fire, y.", CFG_INT, NULL, &g_r6_cfg.fire_y, 0, 480, 0, 0},
+    {"controls", "fire_y", "372", "ZR: fire, y.", CFG_INT, NULL, &g_r6_cfg.fire_y, 0, 480, 0, 0},
     {"controls", "aim_x", "828", "ZL: aim / scope, x.", CFG_INT, NULL, &g_r6_cfg.aim_x, 0, 854, 0, 0},
     {"controls", "aim_y", "461", "ZL: aim / scope, y.", CFG_INT, NULL, &g_r6_cfg.aim_y, 0, 480, 0, 0},
     {"controls", "sprint_x", "532", "B: sprint, x.", CFG_INT, NULL, &g_r6_cfg.sprint_x, 0, 854, 0, 0},
     {"controls", "sprint_y", "461", "B: sprint, y.", CFG_INT, NULL, &g_r6_cfg.sprint_y, 0, 480, 0, 0},
-    {"controls", "crouch_x", "60", "A: crouch, x.", CFG_INT, NULL, &g_r6_cfg.crouch_x, 0, 854, 0, 0},
-    {"controls", "crouch_y", "466", "A: crouch, y.", CFG_INT, NULL, &g_r6_cfg.crouch_y, 0, 480, 0, 0},
-    {"controls", "weapon_x", "897",
+    {"controls", "crouch_x", "10",
+     "A: crouch, x. Inside crouch's detect box and outside move_dead_zone's\n"
+     "# circle (which steals touches closer to the movement stick).",
+     CFG_INT, NULL, &g_r6_cfg.crouch_x, 0, 854, 0, 0},
+    {"controls", "crouch_y", "472", "A: crouch, y.", CFG_INT, NULL, &g_r6_cfg.crouch_y, 0, 480, 0, 0},
+    {"controls", "weapon_x", "798",
      "Y: reload (a tap) and D-pad left/right: change weapon (a swipe), x.",
      CFG_INT, NULL, &g_r6_cfg.weapon_x, 0, 854, 0, 0},
     {"controls", "weapon_y", "21", "The weapon icon, y.", CFG_INT, NULL,
@@ -313,6 +301,62 @@ static const CfgMigrate k_migrate[] = {
     {"controls", "weapon_y", "29", "21", 14},
     {"controls", "grenade_x", "869", "774", 14},
     {"controls", "grenade_y", "157", "117", 14},
+    /* Earlier releases left fire_native at a touch/flag experiment. Use the
+     * actual Xperia Play fire-key path (Game.nativeSetOnKeyDown/Up, key 225)
+     * on existing installs too. */
+    {"controls", "fire_native", "0", "10", 15},
+    {"controls", "fire_native", "1", "10", 15},
+    {"controls", "fire_native", "2", "10", 15},
+    {"controls", "fire_native", "3", "10", 15},
+    {"controls", "fire_native", "4", "10", 15},
+    {"controls", "fire_native", "5", "10", 15},
+    {"controls", "fire_native", "6", "10", 15},
+    {"controls", "fire_native", "7", "10", 15},
+    {"controls", "fire_native", "8", "10", 15},
+    {"controls", "fire_native", "9", "10", 15},
+    {"controls", "fire_cycle", "true", "false", 15},
+    {"controls", "crouch_cycle", "true", "false", 15},
+    /* v15 configs may already contain the old diagnostic selection (usually
+     * 1, the flag which did not shoot). Re-migrate at v16 to the key event. */
+    {"controls", "fire_native", "0", "10", 16},
+    {"controls", "fire_native", "1", "10", 16},
+    {"controls", "fire_native", "2", "10", 16},
+    {"controls", "fire_native", "3", "10", 16},
+    {"controls", "fire_native", "4", "10", 16},
+    {"controls", "fire_native", "5", "10", 16},
+    {"controls", "fire_native", "6", "10", 16},
+    {"controls", "fire_native", "7", "10", 16},
+    {"controls", "fire_native", "8", "10", 16},
+    {"controls", "fire_native", "9", "10", 16},
+    {"controls", "fire_cycle", "true", "false", 16},
+    {"controls", "crouch_cycle", "true", "false", 16},
+    /* v17: reset any leftover 960x640 or diagnostic coordinates to the exact
+     * 854x480 HUD hit zones proven against MenuEngine::CollideCursor. */
+    {"display", "engine_width", NULL, "854", 17},
+    {"display", "engine_height", NULL, "480", 17},
+    {"debug", "input_log", "true", "false", 17},
+    {"controls", "fire_native", NULL, "0", 17},
+    {"controls", "fire_entry", NULL, "0", 17},
+    {"controls", "fire_cycle", NULL, "false", 17},
+    {"controls", "crouch_cycle", NULL, "false", 17},
+    {"controls", "stick_x", NULL, "122", 17},
+    {"controls", "stick_y", NULL, "376", 17},
+    {"controls", "stick_r", NULL, "48", 17},
+    {"controls", "camera_x", NULL, "427", 17},
+    {"controls", "camera_y", NULL, "240", 17},
+    {"controls", "camera_r", NULL, "150", 17},
+    {"controls", "fire_x", NULL, "712", 17},
+    {"controls", "fire_y", NULL, "372", 17},
+    {"controls", "aim_x", NULL, "828", 17},
+    {"controls", "aim_y", NULL, "461", 17},
+    {"controls", "sprint_x", NULL, "532", 17},
+    {"controls", "sprint_y", NULL, "461", 17},
+    {"controls", "crouch_x", NULL, "10", 17},
+    {"controls", "crouch_y", NULL, "472", 17},
+    {"controls", "weapon_x", NULL, "798", 17},
+    {"controls", "weapon_y", NULL, "21", 17},
+    {"controls", "grenade_x", NULL, "774", 17},
+    {"controls", "grenade_y", NULL, "117", 17},
 };
 
 static const CfgTable k_table = {
@@ -320,7 +364,7 @@ static const CfgTable k_table = {
     .nopts = CFG_COUNT(k_opts),
     .migrate = k_migrate,
     .nmigrate = CFG_COUNT(k_migrate),
-    .version = 14,
+    .version = 17,
 };
 
 /* The engine's language index: what Game.getLanguage() would return for the

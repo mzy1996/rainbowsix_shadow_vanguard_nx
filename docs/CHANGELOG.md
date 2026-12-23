@@ -2,6 +2,29 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Fire and crouch solved from ARM disassembly and HUD1.array hit-zone parsing.**
+  1. **Fire (ZR):** `r6_main.c` and `r6_jni.c` still reported `nativeIsSlideEnable = 1`
+     ("Xperia Play gamepad slider open"). In `Hud::UpdateActions` (`0x28f150`),
+     the engine checks `nativeIsSlideEnable() == 0` before honouring HUD Event 0
+     from `sa_fire_button.graphml` (and likewise Event 71 for `run_button` at
+     `0x28ec20`), so the Fire icon animated on touch and then discarded Event 0
+     without shooting. Setting `nativeIsSlideEnable(0)` and holding a normal
+     touch (`mode = 0`) at `(712,372)` makes both single shots and sustained
+     automatic fire work natively across on-foot (`HUD1.array`) and turret
+     (`hud_turret.array`) HUDs, while keeping ZL (`828,461`) independent so
+     aiming down sights and shooting work simultaneously.
+  2. **Crouch (A):** parsing `HUD1.array` and `MenuControl::Load` (`0x296468`)
+     showed that `move_dead_zone` (child #28, `pos480 = 70,250`, size `140 + 150`
+     -> resolved circular detect radius `81`, delegated to `Thumbstick_move`)
+     is evaluated after `crouch` (child #26, `pos480 = 24,291`, resolved box
+     `83x99`) in `MenuControl::CollideTouchPoint` (`0x298638`), where later
+     children overwrite earlier hits. Previous points `(25,448)`, `(43,437)`,
+     and `(60,466)` all lay inside radius 81 of `(70,250)` and dragged the left
+     stick bottom-left. Moving crouch to `(10,472)` (`pos480 = 5,314`, distance
+     `91.2 > 81`) hits `crouch` exclusively without ever moving the stick.
+  3. Config v17 resets stale diagnostic/960x640 settings and turns per-frame
+     `input_log` spam off by default.
+
 * **Six ways to fire, one per press.** isPressKeyFire is written but the shoot
   code ignores it, so [controls] fire_native = 9 now walks the engine's other
   HUD entry points on successive presses of ZR -- Hud::PrepareShoot(),
