@@ -170,7 +170,8 @@ int r6_gl_init(void) {
   s_h = h;
   s_shader_log = g_r6_cfg.gl_shader_log;
   debugPrintf("[egl] GLES 2 context, window %dx%d, engine %dx%d%s\n", w, h, g_r6_cfg.engine_w,
-              g_r6_cfg.engine_h, DCR_GL_MESA ? "" : " (null renderer: nothing is drawn)");
+              g_r6_cfg.engine_h,
+              DCR_GL_DKGL ? " (deko3d)" : (DCR_GL_MESA ? "" : " (null renderer: nothing is drawn)"));
   return 0;
 }
 
@@ -459,31 +460,53 @@ static void my_glCompressedTexSubImage2D(unsigned target, int level, int xo, int
   }
 }
 
-/* ---------------------------------------------------------- shader source
- * The engine names a sampler uniform 	exture and then calls it:
+#if DCR_GL_DKGL
+/* --------------------------------------------------- dkgl shader/uniform fix
+ * Mesa compiles the engine's GLSL ES 1.00 shaders directly, where
+ * `uniform lowp sampler2D texture;` and `varying MAXP vec2 vTexCoord0;` are
+ * completely valid and must NOT be touched.
  *
- *     uniform sampler2D texture;
- *     gl_FragColor = texture(texture, vCoord0);
- *
- * GLSL ES 3.0 has a built-in also called 	exture, so the variable shadows
- * it. Mesa picks the built-in and compiles; uam, the compiler inside dkgl32,
- * resolves the name to the sampler and fails with "no function with name
- * 'texture'" -- which is what left the 3D path drawing pink wireframe on
- * deko3d. Renaming just the variable (an identifier not followed by ()
- * keeps the call and satisfies both compilers. */
+ * dkgl32 rewrites ES 2 shaders to `#version 320 es`:
+ *   1. `texture2D(texture, uv)` becomes `texture(texture, uv)`, where the
+ *      uniform named `texture` shadows ES 3's `texture()` built-in in uam.
+ *      Renaming `texture` without translating `glGetUniformLocation` and
+ *      `glGetActiveUniform` broke Glitch Engine's `CGLSLShaderHandler` name
+ *      table (`"texture"` in DefaultEffects.bdae / AlphaTestFS / default_pixel
+ *      shaders), leaving foliage billboards and props bound to the engine's
+ *      solid-magenta fallback texture! Using the 7-char alias `_r6_tex`
+ *      (same length as `texture`) and translating both uniform-query entry
+ *      points keeps compilation and material binding intact.
+ *   2. `ProfileCOMMON_emul_{VS,FS}.glsl` writes `varying MAXP vec2 vTexCoord0;`.
+ *      dkgl32's ES2->ES3 varying parser only recognises `lowp|mediump|highp`
+ *      as precision tokens, so `MAXP` caused it to drop the identifier
+ *      (`in highp vec2;`). Replacing `varying MAXP` with `varying highp` lets
+ *      dkgl32 preserve `vTexCoord0..2`. */
 #define R6_SHADER_MAX (160u * 1024u)
 static void (*real_shader_source)(unsigned, int, const char *const *, const int *);
+static int (*real_get_uniform_loc)(unsigned, const char *);
+static void (*real_get_active_uniform)(unsigned, unsigned, int, int *, int *, unsigned *, char *);
 static char *s_shader_buf;
 static unsigned s_shader_renames;
 
-static char *rename_texture_var(char *src) {
+static char *rewrite_for_dkgl(char *src) {
   char *out = malloc(R6_SHADER_MAX);
   if (!out)
     return src;
   size_t o = 0;
   for (size_t i = 0; src[i] && o + 16 < R6_SHADER_MAX;) {
-    /* Both ends must be a word boundary: 	exture2D and 	extureCube are
-     * built-ins of their own and must keep their names. */
+    if (src[i] == 'v' && !strncmp(src + i, "varying", 7) &&
+        (i == 0 || !(isalnum((unsigned char)src[i - 1]) || src[i - 1] == '_')) &&
+        (src[i + 7] == ' ' || src[i + 7] == '\t')) {
+      size_t j = i + 7;
+      while (src[j] == ' ' || src[j] == '\t')
+        j++;
+      if (!strncmp(src + j, "MAXP", 4) && (src[j + 4] == ' ' || src[j + 4] == '\t')) {
+        memcpy(out + o, "varying highp", 13);
+        o += 13;
+        i = j + 4;
+        continue;
+      }
+    }
     if (src[i] == 't' && !strncmp(src + i, "texture", 7) &&
         (i == 0 || !(isalnum((unsigned char)src[i - 1]) || src[i - 1] == '_')) &&
         !(isalnum((unsigned char)src[i + 7]) || src[i + 7] == '_')) {
@@ -491,8 +514,8 @@ static char *rename_texture_var(char *src) {
       while (src[j] == ' ' || src[j] == '\t')
         j++;
       if (src[j] != '(') { /* the variable, not the call */
-        memcpy(out + o, "dkgl_tex", 8);
-        o += 8;
+        memcpy(out + o, "_r6_tex", 7);
+        o += 7;
         i += 7;
         continue;
       }
@@ -503,7 +526,6 @@ static char *rename_texture_var(char *src) {
   free(src);
   return out;
 }
-
 
 static void my_glShaderSource(unsigned shader, int count, const char *const *str, const int *len) {
   if (!real_shader_source)
@@ -524,11 +546,11 @@ static void my_glShaderSource(unsigned shader, int count, const char *const *str
     o += n;
   }
   s_shader_buf[o] = 0;
-  char *src = rename_texture_var(strdup(s_shader_buf));
-  if (src != s_shader_buf && strstr(src, "dkgl_tex")) {
+  char *src = rewrite_for_dkgl(strdup(s_shader_buf));
+  if (src != s_shader_buf && strstr(src, "_r6_tex")) {
     if (s_shader_renames < 8) {
       s_shader_renames++;
-      debugPrintf("[gl] shader %u: the 	exture uniform renamed (it shadows the ES 3 builtin)\n", shader);
+      debugPrintf("[gl] shader %u: `texture` uniform aliased to `_r6_tex` for dkgl\n", shader);
     }
     if (s_shader_log && s_shader_renames <= 2)
       debugPrintf("[gl] shader %u source:\n%s\n", shader, src);
@@ -538,14 +560,66 @@ static void my_glShaderSource(unsigned shader, int count, const char *const *str
   free(src);
 }
 
+static int my_glGetUniformLocation(unsigned program, const char *name) {
+  if (!real_get_uniform_loc)
+    real_get_uniform_loc =
+        (int (*)(unsigned, const char *))resolve_real("glGetUniformLocation", &my_glGetUniformLocation);
+  if (!real_get_uniform_loc)
+    return -1;
+  if (name && !strncmp(name, "texture", 7) &&
+      (name[7] == '\0' || name[7] == '[' || name[7] == '.')) {
+    char aliased[128];
+    const size_t n = strlen(name);
+    if (n < sizeof aliased) {
+      memcpy(aliased, "_r6_tex", 7);
+      memcpy(aliased + 7, name + 7, n - 7 + 1);
+      int loc = real_get_uniform_loc(program, aliased);
+      if (loc >= 0)
+        return loc;
+    }
+  }
+  return real_get_uniform_loc(program, name);
+}
+
+static void my_glGetActiveUniform(unsigned program, unsigned index, int bufSize, int *length,
+                                  int *size, unsigned *type, char *name) {
+  if (!real_get_active_uniform)
+    real_get_active_uniform =
+        (void (*)(unsigned, unsigned, int, int *, int *, unsigned *, char *))resolve_real(
+            "glGetActiveUniform", &my_glGetActiveUniform);
+  if (!real_get_active_uniform)
+    return;
+  real_get_active_uniform(program, index, bufSize, length, size, type, name);
+  if (name && bufSize >= 8 && !strncmp(name, "_r6_tex", 7) &&
+      (name[7] == '\0' || name[7] == '[' || name[7] == '.')) {
+    memcpy(name, "texture", 7);
+  }
+}
+#endif /* DCR_GL_DKGL */
+
 uintptr_t port_gl_wrap(const char *name, uintptr_t real) {
   if (!name)
     return 0;
+#if DCR_GL_DKGL
   if (!strcmp(name, "glShaderSource")) {
     if (!real_shader_source && real)
       real_shader_source = (void (*)(unsigned, int, const char *const *, const int *))real;
     return (uintptr_t)&my_glShaderSource;
   }
+  if (!strcmp(name, "glGetUniformLocation")) {
+    if (!real_get_uniform_loc && real)
+      real_get_uniform_loc = (int (*)(unsigned, const char *))real;
+    return (uintptr_t)&my_glGetUniformLocation;
+  }
+  if (!strcmp(name, "glGetActiveUniform")) {
+    if (!real_get_active_uniform && real)
+      real_get_active_uniform =
+          (void (*)(unsigned, unsigned, int, int *, int *, unsigned *, char *))real;
+    return (uintptr_t)&my_glGetActiveUniform;
+  }
+#else
+  (void)s_shader_log;
+#endif
   if (!strcmp(name, "glViewport")) {
     if (!real_viewport && real)
       real_viewport = (void (*)(int, int, int, int))real;

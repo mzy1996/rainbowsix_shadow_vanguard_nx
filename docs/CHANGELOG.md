@@ -2,6 +2,18 @@
 
 ## 1.0.1 — 2026-12-08
 
+* **Purple foliage/prop models fixed (`texture` uniform binding).** Renaming
+  `uniform lowp sampler2D texture;` in `glShaderSource` caused Glitch Engine's
+  `CGLSLShaderHandler` (`glGetActiveUniform` / `glGetUniformLocation`) to miss
+  the `"texture"` material parameter used by `AlphaTestFS.glsl`,
+  `UnlitTexturedAlphaTestFP.glsl`, and `default_pixel_shader.glsl`, falling
+  back to the engine's solid-magenta dummy texture on trees, hedges, and
+  statues. Mesa now compiles the original GLSL ES 1.00 shaders untouched, and
+  the `DCR_GL_DKGL` path uses a same-length 7-char alias (`_r6_tex`), translates
+  both `glGetUniformLocation` and `glGetActiveUniform` back to `"texture"`, and
+  normalises `varying MAXP` to `varying highp` so `ProfileCOMMON_emul` keeps
+  `vTexCoord0..2`.
+
 * **Fire and crouch solved from ARM disassembly and HUD1.array hit-zone parsing.**
   1. **Fire (ZR):** `r6_main.c` and `r6_jni.c` still reported `nativeIsSlideEnable = 1`
      ("Xperia Play gamepad slider open"). In `Hud::UpdateActions` (`0x28f150`),
